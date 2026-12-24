@@ -1,0 +1,118 @@
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* Enough space for a centred message box with a menu above it. Not a phone, least of all with its keyboard open. */
+@custom-variant roomy (@media (min-width: 40rem) and (min-height: 40rem));
+
+:root {
+  --bg: #ffffff;
+  --side: #f7f7f8;
+  --panel: #ffffff;
+  --field: #ffffff;
+  --ink: #16191d;
+  --muted: #5c6570;
+  --line: #e3e6ea;
+  --edge: #5c6570;
+  --accent: #a3195b;
+  --spark: #cf2468;
+  --chart: #a3195b;
+  --soft: #eceef1;
+  --good: #1a7044;
+  --warn: #8a5800;
+  --bad: #b3261e;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  /* Graphite with a little plum in it, to go with the raspberry of the logo.
+     Surfaces are told apart by how light they are. Lines only help where that is not enough. */
+  --bg: #211f23;
+  --side: #19171b;
+  --panel: #2b282e;
+  --field: #19171b;
+  --ink: #ece8ea;
+  --muted: #aca5ae;
+  --line: #3a363e;
+  /* Around the message box while it is in use, which is nearly always. */
+  --edge: #5b5560;
+  --accent: #f58fb5;
+  --spark: #ec4f86;
+  /* Large filled areas in the accent color glare on a dark page. */
+  --chart: #c94a78;
+  --soft: #363239;
+  --good: #8fc9a3;
+  --warn: #dfbd78;
+  --bad: #f28b7d;
+  color-scheme: dark;
+}
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-field: var(--field);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-accent: var(--accent);
+  --color-chart: var(--chart);
+  --color-side: var(--side);
+  --color-soft: var(--soft);
+  --color-spark: var(--spark);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.5; -webkit-text-size-adjust: 100%; }
+  button, [role="button"], select, summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  ::placeholder { color: var(--muted); opacity: 1; }
+  dialog { margin: auto; }
+  /* The system scrollbar is wide and grey on Windows and pulls the eye. */
+  * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+}
+
+/* Answers. Each block picks its own direction, so Urdu and English can share one message. */
+.answer { font-size: 0.9375rem; line-height: 1.65; overflow-wrap: anywhere; }
+.answer > * + * { margin-top: 0.85em; }
+.answer :is(p, li, h1, h2, h3, h4, blockquote, td, th) { unicode-bidi: plaintext; text-align: start; }
+.answer :is(h1, h2, h3, h4) { font-weight: 600; line-height: 1.3; margin-top: 1.3em; }
+.answer h1 { font-size: 1.35em; }
+.answer h2 { font-size: 1.2em; }
+.answer h3 { font-size: 1.08em; }
+.answer ul { list-style: disc; padding-inline-start: 1.4em; }
+.answer ol { list-style: decimal; padding-inline-start: 1.6em; }
+.answer li + li { margin-top: 0.3em; }
+.answer li > :is(ul, ol) { margin-top: 0.3em; }
+.answer a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.answer blockquote { border-inline-start: 3px solid var(--line); padding-inline-start: 0.9em; color: var(--muted); }
+.answer hr { border-color: var(--line); }
+.answer table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.93em; }
+.answer :is(th, td) { border: 1px solid var(--line); padding: 0.4em 0.7em; }
+.answer th { font-weight: 600; background: var(--side); }
+.answer :not(pre) > code { font-family: var(--font-mono); font-size: 0.88em; background: var(--side); border: 1px solid var(--line); border-radius: 4px; padding: 0.1em 0.35em; }
+[data-theme="dark"] .answer :not(pre) > code { border-color: transparent; }
+.answer pre { direction: ltr; text-align: left; overflow-x: auto; padding: 0.85rem 1rem; font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.55; }
+
+.hljs-comment, .hljs-quote { color: var(--muted); font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type { color: var(--accent); }
+.hljs-string, .hljs-regexp, .hljs-addition, .hljs-attr { color: var(--good); }
+.hljs-number, .hljs-built_in, .hljs-symbol, .hljs-variable { color: var(--warn); }
+.hljs-title, .hljs-name, .hljs-section { font-weight: 600; }
+.hljs-deletion { color: var(--bad); }
+
+@keyframes blink { 50% { opacity: 0.25; } }
+@keyframes word { from { opacity: 0; } }
+.word { animation: word 180ms ease-out; }
+.spin { animation: spin 1s linear infinite; }
+/* A wait shorter than this shows no loader, so quick pages do not flicker. */
+.late { animation: word 200ms ease-out 200ms backwards; }
+/* Runs almost to the end and waits there until the next page is ready. */
+.crawl { transform-origin: left; animation: crawl 8s cubic-bezier(0.1, 0.8, 0.2, 1) 120ms both; }
+@keyframes crawl { from { transform: scaleX(0); } to { transform: scaleX(0.95); } }
+.blink { animation: blink 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .blink, .word, .late { animation: none; } .spin { animation: blink 2s ease-in-out infinite; } .crawl { animation-duration: 1ms; } }

@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+data
+.env*
+*.pem
+*.key
+*.db
+.github
+*.gguf
+docs
+tests

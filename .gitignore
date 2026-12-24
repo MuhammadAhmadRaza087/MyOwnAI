@@ -1,0 +1,23 @@
+node_modules/
+.next/
+data/
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+*.gguf
+.DS_Store
+
+# Things that must never be published
+*.pem
+*.key
+*.p12
+*.sso
+*wallet*/
+*secret*.txt
+*.db
+*.db-*
+myownai-*.json
+my-own-llm-*.json
+.playwright-mcp/
+.claude/

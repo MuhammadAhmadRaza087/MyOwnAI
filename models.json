@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "qwen3.5-4b", "name": "Qwen 3.5 4B", "category": "Everyday", "default": true,
+      "description": "Best balance of quality and speed on a small machine. Start here.",
+      "repo": "unsloth/Qwen3.5-4B-GGUF", "revision": "e87f176479d0855a907a41277aca2f8ee7a09523", "file": "Qwen3.5-4B-Q4_K_M.gguf",
+      "sizeBytes": 2740937888, "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "minRamGb": 6, "recommendedRamGb": 8, "maxContext": 262144, "thinking": "toggle",
+      "license": "Apache 2.0", "licenseUrl": "https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE",
+      "sampling": { "temperature": 0.7, "top_p": 0.8, "top_k": 20, "presence_penalty": 1.5 }
+    },
+    {
+      "id": "qwen3.5-2b", "name": "Qwen 3.5 2B", "category": "Everyday",
+      "description": "The lightest option. Quick replies, weaker answers.",
+      "repo": "unsloth/Qwen3.5-2B-GGUF", "revision": "f6d5376be1edb4d416d56da11e5397a961aca8ae", "file": "Qwen3.5-2B-Q4_K_M.gguf",
+      "sizeBytes": 1280835840, "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "minRamGb": 4, "recommendedRamGb": 8, "maxContext": 262144, "thinking": "toggle",
+      "license": "Apache 2.0", "licenseUrl": "https://huggingface.co/Qwen/Qwen3.5-2B/blob/main/LICENSE",
+      "sampling": { "temperature": 0.7, "top_p": 0.8, "top_k": 20, "presence_penalty": 1.5 }
+    },
+    {
+      "id": "lfm2.5-8b-a1b", "name": "LFM2.5 8B-A1B", "category": "Everyday",
+      "description": "Mixture-of-experts model: 8B in memory, about 1B working per token, so it generates fast. Always thinks before it answers.",
+      "repo": "LiquidAI/LFM2.5-8B-A1B-GGUF", "revision": "49c14831707011e64d70b2ebd8462ba08d608434", "file": "LFM2.5-8B-A1B-Q4_K_M.gguf",
+      "sizeBytes": 5155564768, "sha256": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0",
+      "minRamGb": 8, "recommendedRamGb": 12, "maxContext": 128000, "thinking": "always",
+      "license": "LFM Open License 1.0", "licenseUrl": "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B/blob/main/LICENSE",
+      "licenseNote": "Commercial use has conditions. Read the license first.",
+      "sampling": { "temperature": 0.2 }
+    },
+    {
+      "id": "gemma-4-e4b", "name": "Gemma 4 E4B", "category": "Everyday",
+      "description": "Google's small model. Good general writing and many languages.",
+      "repo": "unsloth/gemma-4-E4B-it-GGUF", "revision": "bfc15c382204943c3a8fff0c750b94ae2364d7a3", "file": "gemma-4-E4B-it-Q4_K_M.gguf",
+      "sizeBytes": 4977171584, "sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+      "minRamGb": 8, "recommendedRamGb": 12, "maxContext": 131072, "thinking": "toggle",
+      "license": "Apache 2.0", "licenseUrl": "https://ai.google.dev/gemma/docs/gemma_4_license",
+      "sampling": { "temperature": 1.0, "top_p": 0.95, "top_k": 64 }
+    },
+    {
+      "id": "qwen2.5-coder-3b", "name": "Qwen 2.5 Coder 3B", "category": "Coding",
+      "description": "Small model trained for code: snippets, explanations and fixes.",
+      "repo": "Qwen/Qwen2.5-Coder-3B-Instruct-GGUF", "revision": "f74adce6aa16316c625447af059dbebe4983757c", "file": "qwen2.5-coder-3b-instruct-q4_k_m.gguf",
+      "sizeBytes": 2104932800, "sha256": "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7",
+      "minRamGb": 6, "recommendedRamGb": 8, "maxContext": 32768, "thinking": "none",
+      "license": "Qwen Research", "licenseUrl": "https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF/blob/main/LICENSE",
+      "licenseNote": "Non-commercial use only.",
+      "sampling": { "temperature": 0.7, "top_p": 0.8, "top_k": 20 }
+    },
+    {
+      "id": "foundation-sec-1.1-8b", "name": "Foundation-Sec 1.1 8B", "category": "Cyber security",
+      "description": "Cisco's security model. Defence work: threat intelligence, CVEs, logs and concepts.",
+      "repo": "fdtn-ai/Foundation-Sec-1.1-8B-Instruct-Q4_K_M-GGUF", "revision": "0b58da4736f799f3cb5bbaffb8a39025f1c4e5df", "file": "foundation-sec-1.1-8b-instruct-q4_k_m.gguf",
+      "sizeBytes": 4920780160, "sha256": "5813d725b38f0da1eac34486e44b70b0f728c2e2881c96873def69e76f8421ed",
+      "minRamGb": 10, "recommendedRamGb": 16, "maxContext": 65536, "thinking": "none",
+      "license": "See NOTICE", "licenseUrl": "https://huggingface.co/fdtn-ai/Foundation-Sec-1.1-8B-Instruct/blob/main/NOTICE.md",
+      "licenseNote": "Built on Llama 3.1, so Meta's community license terms apply too.",
+      "sampling": { "temperature": 0.3 }
+    },
+    {
+      "id": "deephat-v1-7b", "name": "DeepHat V1 7B", "category": "Cyber security",
+      "description": "Penetration testing, CTF practice and security scripting. Only use it on systems you own or may test.",
+      "repo": "mradermacher/DeepHat-V1-7B-GGUF", "revision": "dcfd1c6fa3bfae69365e898cc394d3227e0a95a2", "file": "DeepHat-V1-7B.Q4_K_M.gguf",
+      "sizeBytes": 4683075200, "sha256": "42e0c2cf595cd9fa93d723b416d33a3a0ccb9b87866067d0f152a97e053a2419",
+      "minRamGb": 10, "recommendedRamGb": 16, "maxContext": 32768, "thinking": "none",
+      "license": "Apache 2.0 + usage limits", "licenseUrl": "https://huggingface.co/DeepHat/DeepHat-V1-7B",
+      "licenseNote": "Adds usage restrictions on top of Apache 2.0.",
+      "sampling": { "temperature": 0.6, "top_p": 0.8, "top_k": 20 }
+    },
+    {
+      "id": "deepseek-r1-qwen3-8b", "name": "DeepSeek R1 0528 (Qwen3 8B)", "category": "Deep thinking",
+      "description": "Distilled DeepSeek, not the full 671B model. Strong at maths and logic, but it can think for minutes before answering.",
+      "repo": "unsloth/DeepSeek-R1-0528-Qwen3-8B-GGUF", "revision": "eb48357c179d34dbf515983f798dfb8752a0f261", "file": "DeepSeek-R1-0528-Qwen3-8B-Q4_K_M.gguf",
+      "sizeBytes": 5027785216, "sha256": "a86349a4180c4e6bb43f874c29c404fa2be3f90b15509bd6d86f697dba724ec1",
+      "minRamGb": 10, "recommendedRamGb": 16, "maxContext": 131072, "thinking": "always",
+      "license": "MIT", "licenseUrl": "https://huggingface.co/deepseek-ai/DeepSeek-R1-0528-Qwen3-8B",
+      "sampling": { "temperature": 0.6, "top_p": 0.95 }
+    },
+    {
+      "id": "qwen3.5-4b-abliterated", "name": "Qwen 3.5 4B Uncensored", "category": "Uncensored",
+      "description": "Community edit of Qwen 3.5 4B with refusals removed. Not smarter, only less filtered. You are responsible for how you use it.",
+      "repo": "mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF", "revision": "9d3aebb998fcf084086a3d1c60c31035fcfbf8e1", "file": "Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf",
+      "sizeBytes": 2707514688, "sha256": "423f10b6ec2d99c3378143d7cd3b80eb4887b3ed92103103ac59173b404f4f7c",
+      "minRamGb": 6, "recommendedRamGb": 8, "maxContext": 262144, "thinking": "toggle",
+      "license": "Apache 2.0", "licenseUrl": "https://huggingface.co/huihui-ai/Huihui-Qwen3.5-4B-abliterated",
+      "sampling": { "temperature": 0.7, "top_p": 0.8, "top_k": 20, "presence_penalty": 1.5 }
+    }
+  ]
+}
