@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# MyOwnAI installer for Linux and macOS. Safe to run again: it keeps your settings, chats and models.
+set -euo pipefail
+
+# Used when the script runs outside the project folder. A fork can set MYOWNAI_REPO.
+REPO_URL="${MYOWNAI_REPO:-https://github.com/MuhammadAhmadRaza087/MyOwnAI.git}"
+
+say()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
+fail() { printf '\n\033[31mStopped:\033[0m %s\n' "$*" >&2; exit 1; }
+# Read from the terminal, because stdin is the script itself when it is piped into bash.
+ask()  { local a; read -r -p "$1" a </dev/tty || fail "This installer needs a terminal to ask questions."; printf '%s' "$a"; }
+# The same, but what is typed stays off the screen.
+ask_secret() { local a; read -r -s -p "$1" a </dev/tty || fail "This installer needs a terminal to ask questions."; echo >/dev/tty; printf '%s' "$a"; }
+
+[ "$(uname -s)" = Linux ] && LINUX=1 || LINUX=
+SUDO=; [ "$(id -u)" -eq 0 ] || SUDO=sudo
+
+cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null || true
+if ! grep -qs '"name": "myownai"' package.json; then
+  [ -n "$REPO_URL" ] || fail "Run this from inside the project folder: ./install.sh"
+  command -v git >/dev/null || fail "Install git first."
+  cd "$HOME"
+  [ -d myownai ] || git clone --depth 1 "$REPO_URL" myownai
+  cd myownai
+fi
+
+# --- Docker ---
+if ! command -v docker >/dev/null; then
+  [ -n "$LINUX" ] || fail "Install Docker Desktop from https://docker.com, start it, then run this again."
+  [ "$(ask 'Docker is needed. Install it now from get.docker.com? [Y/n] ')" != n ] || fail "Docker is required."
+  curl -fsSL https://get.docker.com | $SUDO sh
+fi
+DOCKER=docker
+docker info >/dev/null 2>&1 || DOCKER="$SUDO docker"
+$DOCKER info >/dev/null 2>&1 || fail "Docker is installed but not running. Start it and run this again."
+$DOCKER compose version >/dev/null 2>&1 || fail "Docker Compose is missing. Install the docker-compose-plugin package."
+
+# --- Settings ---
+get_env() { [ -f .env ] && sed -n "s/^$1=//p" .env | tail -n 1 || true; }
+MODE=; PASSWORD=
+# Docker finds the chats and models by the project name. An install from before the new name must go on using the old one.
+if [ -f .env ] && [ -z "$(get_env COMPOSE_PROJECT_NAME)" ] && $DOCKER volume inspect my-own-llm_data >/dev/null 2>&1; then
+  printf '\nCOMPOSE_PROJECT_NAME=my-own-llm\n' >> .env
+fi
+if [ -f .env ]; then
+  say "Keeping the settings in your .env file."
+  [ -n "$(get_env DOMAIN)" ] && MODE=server || MODE=local
+else
+  say "Where is this running?"
+  echo "  1) My own computer    opens at http://localhost:3000"
+  echo "  2) A cloud server     opens at https://yourname.duckdns.org (Oracle, any VPS)"
+  case "$(ask 'Choose 1 or 2: ')" in
+    1) MODE=local ;;
+    2) MODE=server ;;
+    *) fail "Please choose 1 or 2." ;;
+  esac
+
+  while :; do
+    PASSWORD="$(ask_secret 'Choose a password, 10 characters or more. It stays hidden (Enter makes one for you): ')"
+    if [ -z "$PASSWORD" ]; then PASSWORD="$(od -An -N9 -tx1 /dev/urandom | tr -d ' \n')"; echo "Your password: $PASSWORD"; break; fi
+    if [ "${#PASSWORD}" -lt 10 ]; then echo "That is too short."; continue; fi
+    [ "$(ask_secret 'Type it again: ')" = "$PASSWORD" ] && break
+    echo "Those two were not the same."
+  done
+
+  DOMAIN=; DUCK_TOKEN=
+  if [ "$MODE" = server ]; then
+    echo
+    echo "Get a free name at https://www.duckdns.org, or use a domain that already points to this server."
+    DOMAIN="$(ask 'Your address (for example myname.duckdns.org): ')"
+    DOMAIN="$(printf '%s' "$DOMAIN" | tr 'A-Z' 'a-z' | sed 's#^https\{0,1\}://##; s#/.*##')"
+    printf '%s' "$DOMAIN" | grep -Eq '^[a-z0-9.-]+\.[a-z]+$' || fail "\"$DOMAIN\" is not a valid address."
+    case "$DOMAIN" in *.duckdns.org)
+      # Without the token the name keeps pointing at whatever computer created it.
+      while [ -z "$DUCK_TOKEN" ]; do
+        DUCK_TOKEN="$(ask_secret 'Your DuckDNS token (shown on its page, required). It stays hidden: ')"
+        DUCK_TOKEN="$(printf '%s' "$DUCK_TOKEN" | tr -d '[:space:]')"
+      done ;;
+    esac
+  fi
+
+  umask 077
+  {
+    echo "APP_PORT=3000"
+    echo "AUTO_DOWNLOAD_MODEL=qwen3.5-4b"
+    if [ "$MODE" = server ]; then
+      echo "DOMAIN=$DOMAIN"
+      echo "COMPOSE_FILE=docker-compose.yml:docker-compose.server.yml"
+      [ -z "$DUCK_TOKEN" ] || echo "DUCKDNS_TOKEN=$DUCK_TOKEN"
+    fi
+  } > .env
+  umask 022
+fi
+
+# --- Server: address and firewall ---
+if [ "$MODE" = server ]; then
+  DOMAIN="$(get_env DOMAIN)"; DUCK_TOKEN="$(get_env DUCKDNS_TOKEN)"
+  if [ -n "$DUCK_TOKEN" ]; then
+    say "Pointing $DOMAIN at this server"
+    # The token goes in through stdin so it does not show up in the process list.
+    R="$(printf 'url = "https://www.duckdns.org/update?domains=%s&token=%s&ip="\n' "${DOMAIN%.duckdns.org}" "$DUCK_TOKEN" | curl -fsS --max-time 30 -K - || true)"
+    [ "$R" = OK ] || fail "DuckDNS refused the update. Check the name and token in .env, then run this again."
+  fi
+  if [ -n "$LINUX" ]; then
+    say "Opening ports 80 and 443 on this machine"
+    if command -v firewall-cmd >/dev/null && $SUDO firewall-cmd --state >/dev/null 2>&1; then
+      $SUDO firewall-cmd -q --permanent --add-service=http --add-service=https
+      $SUDO firewall-cmd -q --reload
+    elif command -v ufw >/dev/null && $SUDO ufw status | grep -q 'Status: active'; then
+      $SUDO ufw allow 80/tcp >/dev/null; $SUDO ufw allow 443 >/dev/null
+    elif command -v iptables >/dev/null; then
+      # Oracle's Ubuntu images reject everything except SSH, so go in above that rule.
+      ADDED=
+      for RULE in "tcp 80" "tcp 443" "udp 443"; do
+        set -- $RULE
+        $SUDO iptables -C INPUT -p "$1" --dport "$2" -j ACCEPT 2>/dev/null && continue
+        $SUDO iptables -I INPUT 1 -p "$1" --dport "$2" -j ACCEPT
+        ADDED=1
+      done
+      if [ -n "$ADDED" ] && command -v netfilter-persistent >/dev/null; then $SUDO netfilter-persistent save >/dev/null 2>&1 || true; fi
+    fi
+  fi
+fi
+
+# --- Start ---
+say "Building and starting. The first time takes several minutes."
+$DOCKER compose build || {
+  # Forget the new settings, or the next run would skip the password question.
+  [ -z "$PASSWORD" ] || rm -f .env
+  fail "Docker could not build the app. The messages above say why. Fix that, then run this again."
+}
+if [ -n "$PASSWORD" ]; then
+  # Goes in through stdin and is saved only as a hash. It never touches .env or the process list.
+  printf '%s\n' "$PASSWORD" | $DOCKER compose run --rm -T --no-deps app node scripts/set-password.mjs || { rm -f .env; fail "The password could not be saved. Run this again."; }
+  PASSWORD=
+fi
+$DOCKER compose up -d
+
+PORT="$(get_env APP_PORT)"; PORT="${PORT:-3000}"
+printf 'Waiting for the app'
+for _ in $(seq 1 60); do
+  if curl -fsS --max-time 3 "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then OK=1; break; fi
+  printf '.'; sleep 2
+done
+echo
+[ -n "${OK:-}" ] || fail "The app did not start. See why with: $DOCKER compose logs app"
+
+if [ "$MODE" = server ]; then
+  URL="https://$DOMAIN"
+  printf 'Checking %s' "$URL"
+  for _ in $(seq 1 30); do
+    if curl -fsS --max-time 5 "$URL/api/health" >/dev/null 2>&1; then LIVE=1; break; fi
+    printf '.'; sleep 3
+  done
+  echo
+  if [ -z "${LIVE:-}" ]; then
+    say "The app is running, but $URL does not answer yet."
+    echo "Most often the cloud firewall is still closed. In the Oracle console open:"
+    echo "  Networking > Virtual cloud networks > your VCN > Security Lists > Default"
+    echo "  Add ingress rules: source 0.0.0.0/0, TCP, destination ports 80 and 443"
+    echo "Caddy keeps trying on its own. Its log: $DOCKER compose logs caddy"
+    exit 0
+  fi
+else
+  URL="http://localhost:$PORT"
+fi
+say "Ready: $URL"
+echo "The first model is downloading in the background. The page shows its progress."

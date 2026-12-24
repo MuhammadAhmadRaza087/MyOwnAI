@@ -1,0 +1,35 @@
+import { api } from "@/lib/api";
+import { subscribe } from "@/lib/generation";
+import type { StreamEvent } from "@/lib/types";
+
+/** One JSON object per line. Starts with everything written so far, so a reload can rejoin. */
+export const GET = api((_req, { id }) => {
+  const encoder = new TextEncoder();
+  let leave: (() => void) | null = null;
+  let ping: NodeJS.Timeout | undefined;
+  const stop = () => {
+    leave?.();
+    clearInterval(ping);
+  };
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const send = (e: StreamEvent) => {
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`));
+          if (e.t === "done" || e.t === "error") {
+            stop();
+            controller.close();
+          }
+        } catch {
+          stop();
+        }
+      };
+      leave = subscribe(id, send);
+      if (!leave) return send({ t: "done", message: null });
+      // Slow models can be silent for minutes. Proxies drop a connection that says nothing.
+      ping = setInterval(() => send({ t: "ping" }), 15_000);
+    },
+    cancel: stop,
+  });
+  return new Response(stream, { headers: { "content-type": "application/x-ndjson", "cache-control": "no-store, no-transform", "x-accel-buffering": "no" } });
+});

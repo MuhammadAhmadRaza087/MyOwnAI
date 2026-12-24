@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1020 750" width="1020" height="750" role="img" aria-label="The model loads while you type. The question goes from the browser to the app, the database and the engine, and the answer comes back token by token.">
+<style>text{font-family:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}.box { fill: #ffffff; stroke: #c9ced5; }.zone { fill: #f7f7f8; stroke: #c9ced5; }.edge { fill: none; stroke: #16191d; stroke-width: 1.4; }.hot { stroke: #cf2468; stroke-width: 2; }.dash { stroke-dasharray: 5 4; }.t { fill: #16191d; font-size: 14px; font-weight: 600; }.s { fill: #5c6570; font-size: 12px; }.l { fill: #16191d; font-size: 12px; }.m { text-anchor: middle; }</style>
+<rect width="1020" height="750" rx="10" fill="#ffffff"/>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#16191d"/></marker>
+<marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#cf2468"/></marker>
+</defs>
+<rect class="box" x="50" y="15" width="140" height="40" rx="6"/><text class="t m" x="120" y="40">Browser</text>
+<rect class="box" x="330" y="15" width="140" height="40" rx="6"/><text class="t m" x="400" y="40">App</text>
+<rect class="box" x="580" y="15" width="140" height="40" rx="6"/><text class="t m" x="650" y="40">Database</text>
+<rect class="box" x="830" y="15" width="140" height="40" rx="6"/><text class="t m" x="900" y="40">Engine</text>
+<path class="edge dash" style="stroke:#c9ced5" d="M120 55V740M400 55V740M650 55V740M900 55V740"/>
+<path class="edge" d="M120 100H398" marker-end="url(#a)"/><text class="l m" x="260" y="92">1. starts typing password or message</text>
+<path class="edge hot" d="M400 145H898" marker-end="url(#h)"/><text class="l" x="412" y="137">2. load the model early</text>
+<path class="edge" d="M120 190H398" marker-end="url(#a)"/><text class="l m" x="260" y="182">3. send the question</text>
+<path class="edge" d="M400 235H648" marker-end="url(#a)"/><text class="l m" x="525" y="227">4. save the question</text>
+<path class="edge" d="M120 280H398" marker-end="url(#a)"/><text class="l m" x="260" y="272">5. open the answer stream</text>
+<path class="edge dash" d="M400 330H898" marker-end="url(#a)" marker-start="url(#a)"/><text class="l" x="412" y="322">6. if a knowledge base is on:</text><text class="l" x="662" y="322">find matching passages</text>
+<path class="edge dash" d="M400 380H898" marker-end="url(#a)"/><text class="l" x="412" y="372">7. if still loading:</text><text class="l" x="662" y="372">wait for the model</text>
+<path class="edge hot" d="M400 430H898" marker-end="url(#h)"/><text class="l" x="412" y="422">8. chat + passages + question</text>
+<path class="edge hot" d="M900 485H402" marker-end="url(#h)"/><text class="l" x="662" y="477">9. answer, token by token</text>
+<path class="edge hot" d="M400 530H122" marker-end="url(#h)"/><text class="l m" x="260" y="522">10. straight to the screen</text>
+<path class="edge" d="M400 585H648" marker-end="url(#a)"/><text class="l m" x="525" y="577">11. save the full answer</text>
+<path class="edge" d="M400 635H122" marker-end="url(#a)"/><text class="l m" x="260" y="627">12. done</text>
+<path class="edge dash" d="M400 685H898" marker-end="url(#a)"/><text class="l" x="412" y="677">13. after 15 idle minutes:</text><text class="l" x="662" y="677">unload the model</text>
+</svg>

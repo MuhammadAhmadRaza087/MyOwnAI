@@ -1,0 +1,78 @@
+# Used for both local and server installs. ./install.sh writes the .env file next to this.
+# An install from before the new name keeps its old one through COMPOSE_PROJECT_NAME in .env, because its chats belong to that name.
+name: myownai
+
+services:
+  app:
+    build: .
+    image: myownai
+    restart: unless-stopped
+    environment:
+      ENGINE_URL: http://engine:8080
+      AUTO_DOWNLOAD_MODEL: ${AUTO_DOWNLOAD_MODEL-qwen3.5-4b}
+      MODELS_CATALOG_URL: ${MODELS_CATALOG_URL:-}
+      ENGINE_IMAGE: ${ENGINE_IMAGE:-}
+      DOMAIN: ${DOMAIN:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+    # The app needs no special rights on the machine.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [default, inside]
+    ports:
+      # Only this computer can open it. On a server, Caddy is the public door.
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    volumes:
+      - data:/data
+      - models:/models
+    extra_hosts:
+      # Lets the app reach a PostgreSQL server running on this computer.
+      - "host.docker.internal:host-gateway"
+
+  engine:
+    image: ${ENGINE_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-b13597}
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # This network has no way out, so not even a harmful model file could send your chats anywhere.
+    networks: [inside]
+    # No ports on purpose: the engine has no password, so only the app may reach it.
+    command:
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --models-preset
+      - /models/presets.ini
+      # The app keeps one chat model loaded. The second place is for the small search model.
+      - --models-max
+      - "2"
+      - --parallel
+      - "1"
+      # Batch sizes are set per model in presets.ini. Given here, they would win over it and break the search model.
+      # Chats that were already read stay ready: 512 MB in RAM, 4 GB on disk.
+      # The disk copy survives a model switch and a restart.
+      - --cache-ram
+      - "512"
+      - --cache-disk
+      - /cache
+      - --cache-disk-max-size
+      - "4096"
+      - --cache-disk-min-tokens
+      - "256"
+    # Time to save the open chat to disk when it stops.
+    stop_grace_period: 75s
+    volumes:
+      - models:/models:ro
+      - cache:/cache
+    depends_on:
+      app:
+        condition: service_healthy
+
+networks:
+  inside:
+    internal: true
+
+volumes:
+  data:
+  cache:
+  models:
