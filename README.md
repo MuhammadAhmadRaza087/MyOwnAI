@@ -26,7 +26,12 @@ A free, self-hosted AI chat that runs on your own computer or server. By [Ghost 
 
 ## Install on your computer
 
-You need [Docker](https://www.docker.com/products/docker-desktop/), 8 GB of RAM and about 10 GB of free disk. Get the code first, with [git](https://git-scm.com):
+You need [Docker](https://www.docker.com/products/docker-desktop/), about 10 GB of free disk, and enough RAM: 8 GB on Linux, 16 GB on Windows and macOS.
+
+> [!WARNING]
+> **On Windows and macOS, Docker normally gets only half of your RAM.** On an 8 GB computer that leaves about 4 GB, which is too little for the default model (Qwen 3.5 4B). See [Only 8 GB of RAM](#only-8-gb-of-ram) before you install.
+
+Get the code first, with [git](https://git-scm.com):
 
 ```sh
 git clone https://github.com/MuhammadAhmadRaza087/MyOwnAI.git myownai
@@ -49,7 +54,17 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 
 Pick a password, then open http://localhost:3000. The first model (2.6 GB) downloads in the background.
 
-On Windows and macOS, Docker only gets part of your RAM, and the app shows what Docker has. You can raise it in Docker Desktop under Settings > Resources, or in `.wslconfig` on Windows.
+### Only 8 GB of RAM
+
+The app shows the RAM that Docker has, not what your computer has. On Windows or macOS with 8 GB, do one of these:
+
+- **Use the smaller model.** Open **Models** and download **Qwen 3.5 2B**. It is a tight fit in 4 GB, so close other heavy programs.
+- **Give Docker more RAM.** On macOS: Docker Desktop, **Settings > Resources**. On Windows: create the file `.wslconfig` in your user folder (`C:\Users\yourname`) with the lines below, run `wsl --shutdown`, then start Docker Desktop again. Windows itself then has only 2 GB left and can become slow.
+
+```ini
+[wsl2]
+memory=6GB
+```
 
 ## Install on a free Oracle Cloud machine
 

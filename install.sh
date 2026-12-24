@@ -61,7 +61,16 @@ fi
 
 # --- Settings ---
 get_env() { [ -f .env ] && sed -n "s/^$1=//p" .env | tail -n 1 || true; }
-MODE=; PASSWORD=
+MODE=; PASSWORD=; NEW_ENV=
+ask_password() {
+  while :; do
+    PASSWORD="$(ask_secret 'Choose a password, 10 characters or more. It stays hidden (Enter makes one for you): ')"
+    if [ -z "$PASSWORD" ]; then PASSWORD="$(od -An -N9 -tx1 /dev/urandom | tr -d ' \n')"; echo "Your password: $PASSWORD"; break; fi
+    if [ "${#PASSWORD}" -lt 10 ]; then echo "That is too short."; continue; fi
+    [ "$(ask_secret 'Type it again: ')" = "$PASSWORD" ] && break
+    echo "Those two were not the same."
+  done
+}
 # Docker finds the chats and models by the project name. An install from before the new name must go on using the old one.
 if [ -f .env ] && [ -z "$(get_env COMPOSE_PROJECT_NAME)" ] && $DOCKER volume inspect my-own-llm_data >/dev/null 2>&1; then
   printf '\nCOMPOSE_PROJECT_NAME=my-own-llm\n' >> .env
@@ -69,7 +78,11 @@ fi
 if [ -f .env ]; then
   say "Keeping the settings in your .env file."
   [ -n "$(get_env DOMAIN)" ] && MODE=server || MODE=local
+  # A .env file can be there before the app is, for example a copy of .env.example. Then there is no password yet.
+  PROJECT="$(get_env COMPOSE_PROJECT_NAME)"
+  $DOCKER volume inspect "${PROJECT:-myownai}_data" >/dev/null 2>&1 || ask_password
 else
+  NEW_ENV=1
   say "Where is this running?"
   echo "  1) My own computer    opens at http://localhost:3000"
   echo "  2) A cloud server     opens at https://yourname.duckdns.org (Oracle, any VPS)"
@@ -79,13 +92,7 @@ else
     *) fail "Please choose 1 or 2." ;;
   esac
 
-  while :; do
-    PASSWORD="$(ask_secret 'Choose a password, 10 characters or more. It stays hidden (Enter makes one for you): ')"
-    if [ -z "$PASSWORD" ]; then PASSWORD="$(od -An -N9 -tx1 /dev/urandom | tr -d ' \n')"; echo "Your password: $PASSWORD"; break; fi
-    if [ "${#PASSWORD}" -lt 10 ]; then echo "That is too short."; continue; fi
-    [ "$(ask_secret 'Type it again: ')" = "$PASSWORD" ] && break
-    echo "Those two were not the same."
-  done
+  ask_password
 
   DOMAIN=; DUCK_TOKEN=
   if [ "$MODE" = server ]; then
@@ -148,12 +155,15 @@ fi
 say "Building and starting. The first time takes several minutes."
 $DOCKER compose build || {
   # Forget the new settings, or the next run would skip the password question.
-  [ -z "$PASSWORD" ] || rm -f .env
+  [ -z "$NEW_ENV" ] || rm -f .env
   fail "Docker could not build the app. The messages above say why. Fix that, then run this again."
 }
 if [ -n "$PASSWORD" ]; then
   # Goes in through stdin and is saved only as a hash. It never touches .env or the process list.
-  printf '%s\n' "$PASSWORD" | $DOCKER compose run --rm -T --no-deps app node scripts/set-password.mjs || { rm -f .env; fail "The password could not be saved. Run this again."; }
+  printf '%s\n' "$PASSWORD" | $DOCKER compose run --rm -T --no-deps app node scripts/set-password.mjs || {
+    [ -z "$NEW_ENV" ] || { rm -f .env; fail "The password could not be saved. Run this again."; }
+    fail "The password could not be saved. Set it with: $DOCKER compose run --rm --no-deps app node scripts/set-password.mjs"
+  }
   PASSWORD=
 fi
 $DOCKER compose up -d
