@@ -1,7 +1,7 @@
 name: Check
 on:
   push:
-    branches: [main]
+    branches: [latest, "release/**"]
   pull_request:
 permissions:
   contents: read

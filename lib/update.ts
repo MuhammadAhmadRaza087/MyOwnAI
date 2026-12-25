@@ -3,8 +3,8 @@ import { BRAND } from "./brand";
 import { getConfig } from "./config";
 import { singleton } from "./singleton";
 
-/** Where the newest version number is read from: the package.json of the public repository. */
-const source = () => process.env.UPDATE_URL || (BRAND.repo ? `https://raw.githubusercontent.com/${BRAND.repo}/main/package.json` : "");
+/** Where the newest version number is read from: package.json in the default branch of the public repository, whatever its name is. */
+const source = () => process.env.UPDATE_URL || (BRAND.repo ? `https://raw.githubusercontent.com/${BRAND.repo}/HEAD/package.json` : "");
 const EVERY = 12 * 60 * 60 * 1000;
 const state = singleton("update", () => ({ latest: null as string | null, next: 0 }));
 

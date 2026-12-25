@@ -206,7 +206,7 @@ Old builds use disk space. Remove them now and then with `sudo docker image prun
 
 ### Install a specific version
 
-The `main` branch always holds the latest version. Every version also has its own branch, such as `release/1.1.0`. All of them are in the [list of branches](https://github.com/MuhammadAhmadRaza087/MyOwnAI/branches).
+The `latest` branch always holds the latest version. Every version also has its own branch, such as `release/1.1.0`. All of them are in the [list of branches](https://github.com/MuhammadAhmadRaza087/MyOwnAI/branches).
 
 To install one, name its branch when you clone. Then go on with the usual install steps:
 
@@ -217,7 +217,7 @@ git clone -b release/1.1.0 https://github.com/MuhammadAhmadRaza087/MyOwnAI.git m
 This copy stays on that version. The app still tells you about newer ones, but `git pull` does not install them. To move to the latest version:
 
 ```sh
-git switch main
+git switch latest
 git pull
 bash install.sh
 ```
