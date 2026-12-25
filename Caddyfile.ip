@@ -1,0 +1,19 @@
+# Used instead of Caddyfile when DOMAIN in .env is an IP address.
+{
+	# Browsers do not name the site they want when they open an IP address.
+	default_sni {$DOMAIN}
+}
+
+{$DOMAIN} {
+	tls {
+		issuer acme {
+			# Let's Encrypt gives an IP address only certificates that last 6 days. Caddy renews them by itself, so port 80 must stay open.
+			profile shortlived
+		}
+	}
+	encode zstd gzip
+	reverse_proxy app:3000 {
+		# Send each word as soon as the model writes it.
+		flush_interval -1
+	}
+}

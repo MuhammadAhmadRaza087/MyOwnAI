@@ -3,6 +3,7 @@ import { api } from "@/lib/api";
 import { getStore } from "@/lib/db";
 import { ApiError } from "@/lib/errors";
 import { lastError, liveChatId } from "@/lib/generation";
+import { unshareChat } from "@/lib/shares";
 
 export const GET = api(async (_req, { id }) => {
   const store = await getStore();
@@ -26,4 +27,6 @@ export const PATCH = api(async (req, { id }) => {
 export const DELETE = api(async (_req, { id }) => {
   if (liveChatId() === id) throw new ApiError(409, "This chat is still being answered. Stop it first.");
   await (await getStore()).deleteChat(id);
+  // Or the link would work again if the chat came back from a backup.
+  unshareChat(id);
 });

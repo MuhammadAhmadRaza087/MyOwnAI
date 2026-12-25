@@ -80,6 +80,29 @@ fi
 # --- Settings ---
 get_env() { [ -f .env ] && sed -n "s/^$1=//p" .env | tail -n 1 || true; }
 MODE=; PASSWORD=; NEW_ENV=
+is_ip() { printf '%s' "$1" | grep -Eq '^[0-9]+(\.[0-9]+){3}$'; }
+# Certificates exist only for addresses that the whole internet can reach.
+public_ip() {
+  is_ip "$1" || return 1
+  local a b c d n
+  IFS=. read -r a b c d <<< "$1"
+  for n in "$a" "$b" "$c" "$d"; do
+    case "$n" in 0?*|????*) return 1 ;; esac
+    [ "$n" -le 255 ] || return 1
+  done
+  case "$1" in 0.*|10.*|127.*|169.254.*|192.168.*) return 1 ;; esac
+  if [ "$a" = 172 ] && [ "$b" -ge 16 ] && [ "$b" -le 31 ]; then return 1; fi
+  if [ "$a" = 100 ] && [ "$b" -ge 64 ] && [ "$b" -le 127 ]; then return 1; fi
+  [ "$a" -lt 224 ]
+}
+# A cloud server often does not know its own public address, so ask a site that sees it.
+find_ip() {
+  local site ip
+  for site in https://checkip.amazonaws.com https://api.ipify.org; do
+    ip="$(curl -4 -fsS --max-time 10 "$site" 2>/dev/null | tr -d '[:space:]' || true)"
+    if public_ip "$ip"; then printf '%s' "$ip"; return; fi
+  done
+}
 ask_password() {
   while :; do
     PASSWORD="$(ask_secret 'Choose a password, 10 characters or more. It shows as * (Enter makes one for you): ')"
@@ -103,7 +126,7 @@ else
   NEW_ENV=1
   say "Where is this running?"
   echo "  1) My own computer    opens at http://localhost:3000"
-  echo "  2) A cloud server     opens at https://yourname.duckdns.org (Oracle, any VPS)"
+  echo "  2) A cloud server     opens at https://yourname.duckdns.org or https://your-ip-address (Oracle, any VPS)"
   case "$(ask 'Choose 1 or 2: ')" in
     1) MODE=local ;;
     2) MODE=server ;;
@@ -116,9 +139,18 @@ else
   if [ "$MODE" = server ]; then
     echo
     echo "Get a free name at https://www.duckdns.org, or use a domain that already points to this server."
+    echo "No name? Press Enter to use the IP address of this server."
     DOMAIN="$(ask 'Your address (for example myname.duckdns.org): ')"
     DOMAIN="$(printf '%s' "$DOMAIN" | tr 'A-Z' 'a-z' | sed 's#^https\{0,1\}://##; s#/.*##')"
-    printf '%s' "$DOMAIN" | grep -Eq '^[a-z0-9.-]+\.[a-z]+$' || fail "\"$DOMAIN\" is not a valid address."
+    if [ -z "$DOMAIN" ]; then
+      DOMAIN="$(find_ip)"
+      [ -n "$DOMAIN" ] || fail "The IP address of this server could not be found. Run this again and type it."
+      echo "Using the IP address $DOMAIN"
+    elif is_ip "$DOMAIN"; then
+      public_ip "$DOMAIN" || fail "$DOMAIN is not a public IP address. Use the one your cloud provider shows as public."
+    else
+      printf '%s' "$DOMAIN" | grep -Eq '^[a-z0-9.-]+\.[a-z]+$' || fail "\"$DOMAIN\" is not a valid address."
+    fi
     case "$DOMAIN" in *.duckdns.org)
       # Without the token the name keeps pointing at whatever computer created it.
       DUCK_TOKEN="$(ask_secret 'Paste your DuckDNS token and press Enter. It shows as *: ' '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}')"
@@ -142,6 +174,18 @@ fi
 # --- Server: address and firewall ---
 if [ "$MODE" = server ]; then
   DOMAIN="$(get_env DOMAIN)"; DUCK_TOKEN="$(get_env DUCKDNS_TOKEN)"
+  case "$DOMAIN" in *.duckdns.org) ;; *) DUCK_TOKEN= ;; esac
+  if is_ip "$DOMAIN"; then
+    IP=; [ -n "$NEW_ENV" ] || IP="$(find_ip)"
+    # Some providers give a server a new address after it was switched off.
+    if [ -n "$IP" ] && [ "$IP" != "$DOMAIN" ] && [ "$(ask "This server's address looks like $IP now, not $DOMAIN. Use $IP? [Y/n] ")" != n ]; then
+      SETTINGS="$(sed "s/^DOMAIN=.*/DOMAIN=$IP/" .env)"
+      printf '%s\n' "$SETTINGS" > .env
+      DOMAIN="$IP"
+    fi
+    # Older copies of Caddy cannot get a certificate for an IP address.
+    $DOCKER compose pull -q caddy || true
+  fi
   if [ -n "$DUCK_TOKEN" ]; then
     say "Pointing $DOMAIN at this server"
     # The token goes in through stdin so it does not show up in the process list.
@@ -208,6 +252,7 @@ if [ "$MODE" = server ]; then
     echo "Most often the cloud firewall is still closed. In the Oracle console open:"
     echo "  Networking > Virtual cloud networks > your VCN > Security Lists > Default"
     echo "  Add ingress rules: source 0.0.0.0/0, TCP, destination ports 80 and 443"
+    ! is_ip "$DOMAIN" || echo "Keep port 80 open: the certificate for an IP address is renewed every few days."
     echo "Caddy keeps trying on its own. Its log: $DOCKER compose logs caddy"
     exit 0
   fi

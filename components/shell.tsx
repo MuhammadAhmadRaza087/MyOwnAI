@@ -1,11 +1,12 @@
 "use client";
 
-import { BookOpen, ChartColumn, Boxes, ChevronRight, Folder, Keyboard, LogOut, Menu, Moon, MoreHorizontal, Pin, Search, Settings, SquarePen, Sun, X } from "lucide-react";
+import { BookOpen, ChartColumn, Boxes, ChevronRight, Folder, Keyboard, Link2, LogOut, Menu, Moon, MoreHorizontal, Pin, Search, Settings, Share2, SquarePen, Sun, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { call, downloadChat, gb } from "@/lib/client";
 import type { Chat, ModelView, SystemView } from "@/lib/types";
+import { ShareDialog } from "./share-dialog";
 import { Bar, Button, Credit, Dialog, IconButton, inputClass, Loader, Logo, Notice } from "./ui";
 
 type ShellState = {
@@ -53,6 +54,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<string | null>(null);
   const [chats, setChats] = useState<Chat[] | null>(null);
   const [liveChat, setLiveChat] = useState<string | null>(null);
+  const [shared, setShared] = useState<string[]>([]);
   const [chatError, setChatError] = useState("");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -74,10 +76,11 @@ export function Shell({ children }: { children: ReactNode }) {
   const refreshChats = useCallback(async () => {
     const q = queryRef.current;
     try {
-      const r = await call<{ chats: Chat[]; live: string | null }>(`/api/chats?q=${encodeURIComponent(q)}`);
+      const r = await call<{ chats: Chat[]; live: string | null; shared: string[] }>(`/api/chats?q=${encodeURIComponent(q)}`);
       if (q !== queryRef.current) return;
       setChats(r.chats);
       setLiveChat(r.live);
+      setShared(r.shared);
       setChatError("");
     } catch (e) {
       setChatError((e as Error).message);
@@ -227,7 +230,7 @@ export function Shell({ children }: { children: ReactNode }) {
                   {shown && (
                     <ul>
                       {list.map((c) => (
-                        <ChatRow key={c.id} chat={c} folders={folders} current={pathname === `/c/${c.id}`} live={liveChat === c.id} />
+                        <ChatRow key={c.id} chat={c} shared={shared.includes(c.id)} folders={folders} current={pathname === `/c/${c.id}`} live={liveChat === c.id} />
                       ))}
                     </ul>
                   )}
@@ -370,10 +373,10 @@ function ThemeButton() {
   );
 }
 
-function ChatRow({ chat, folders, current, live }: { chat: Chat; folders: string[]; current: boolean; live: boolean }) {
+function ChatRow({ chat, folders, current, live, shared }: { chat: Chat; folders: string[]; current: boolean; live: boolean; shared: boolean }) {
   const { refreshChats, models } = useShell();
   const router = useRouter();
-  const [mode, setMode] = useState<"menu" | "rename" | "delete" | null>(null);
+  const [mode, setMode] = useState<"menu" | "rename" | "delete" | "share" | null>(null);
   const [title, setTitle] = useState(chat.title);
   const [folder, setFolder] = useState(chat.folder);
   const [error, setError] = useState("");
@@ -406,6 +409,7 @@ function ChatRow({ chat, folders, current, live }: { chat: Chat; folders: string
     <li className={`group flex items-center rounded-lg hover:bg-soft ${current ? "bg-soft" : ""}`}>
       <Link href={`/c/${chat.id}`} aria-current={current ? "page" : undefined} dir="auto" className="min-w-0 flex-1 truncate py-2 pl-2.5 sm:py-1.5">
         {live && <span className="blink mr-1.5 inline-block size-2 rounded-full bg-accent" title="Writing an answer" />}
+        {shared && <Link2 size={14} role="img" aria-label="Shared" className="mr-1.5 inline-block align-[-2px] text-muted" />}
         {chat.title}
       </Link>
       <IconButton label={`Options for ${chat.title}`} className="sm:size-7 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100" onClick={() => {
@@ -415,7 +419,7 @@ function ChatRow({ chat, folders, current, live }: { chat: Chat; folders: string
         }}>
         <MoreHorizontal size={16} />
       </IconButton>
-      <Dialog title={mode === "delete" ? "Delete this chat?" : "Chat options"} open={mode !== null} onClose={close}>
+      <Dialog title={mode === "delete" ? "Delete this chat?" : "Chat options"} open={mode !== null && mode !== "share"} onClose={() => mode !== "share" && close()}>
         {mode === "delete" ? (
           <div className="space-y-4">
             <p className="text-sm text-muted">
@@ -455,6 +459,9 @@ function ChatRow({ chat, folders, current, live }: { chat: Chat; folders: string
               <Button onClick={pin}>
                 <Pin size={14} /> {chat.pinned ? "Unpin" : "Pin"}
               </Button>
+              <Button onClick={() => setMode("share")}>
+                <Share2 size={14} /> Share
+              </Button>
               <Button look="danger" className="order-last sm:order-none" onClick={() => setMode("delete")}>
                 Delete
               </Button>
@@ -468,6 +475,7 @@ function ChatRow({ chat, folders, current, live }: { chat: Chat; folders: string
           </form>
         )}
       </Dialog>
+      <ShareDialog chatId={chat.id} open={mode === "share"} onClose={close} />
     </li>
   );
 }

@@ -3,6 +3,11 @@ services:
   caddy:
     image: caddy:2
     restart: unless-stopped
+    # An IP address needs another kind of certificate than a name.
+    command:
+      - sh
+      - -c
+      - case "$$DOMAIN" in *[!0-9.]*) f=Caddyfile ;; *) f=Caddyfile.ip ;; esac; exec caddy run --config "/etc/caddy/$$f" --adapter caddyfile
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
     ports:
@@ -11,6 +16,7 @@ services:
       - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile.ip:/etc/caddy/Caddyfile.ip:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

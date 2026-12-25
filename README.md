@@ -14,6 +14,7 @@ A free, self-hosted AI chat that runs on your own computer or server. By [Ghost 
 - Pin chats and sort them into folders
 - Have answers read aloud, or type by voice (off by default)
 - Edit a message and ask again, or download a chat as Markdown
+- Share one chat with a read-only link, and switch the link off whenever you want
 - A usage page with tokens, speed and what a cloud API would have charged
 - Automatic daily backups
 - Installs as an app on phones and desktops
@@ -70,16 +71,26 @@ memory=6GB
 
 1. **Create the machine.** In the Oracle console go to Compute > Instances > Create. Pick Ubuntu, shape `VM.Standard.A1.Flex`, 2 OCPU and 12 GB memory. Save the SSH key. Give the boot volume 100 GB if you want several models.
 2. **Open the ports.** Go to Networking > Virtual cloud networks > your network > Security Lists > Default. Add two ingress rules: source `0.0.0.0/0`, protocol TCP, destination ports `80` and `443`. The installer cannot do this step for you.
-3. **Get a free address.** Sign in at [duckdns.org](https://www.duckdns.org), create a name, and keep the page open for the token.
-4. **Install.** Connect with SSH and run the commands below. Choose "A cloud server", then enter a password, your DuckDNS name and the token.
+3. **Get a free address (optional).** Sign in at [duckdns.org](https://www.duckdns.org), create a name, and keep the page open for the token. You can skip this and [use the IP address](#use-the-ip-address-instead-of-a-name).
+4. **Install.** Connect with SSH and run the commands below. Choose "A cloud server", then enter a password, your DuckDNS name and the token. Without a name, press Enter when it asks for your address.
    ```sh
    git clone https://github.com/MuhammadAhmadRaza087/MyOwnAI.git myownai
    cd myownai
    bash install.sh
    ```
-5. **Open it** at `https://yourname.duckdns.org`.
+5. **Open it** at `https://yourname.duckdns.org`, or at `https://` and your IP address.
 
 Oracle can take back free machines that look idle, and its free limits can change. Use **Settings > Backup** regularly.
+
+### Use the IP address instead of a name
+
+You do not need DuckDNS or a domain. When the installer asks for your address, press Enter. It finds the public IP address of the server, and the app opens at, for example, `https://203.0.113.10`. The connection is encrypted with a real certificate from Let's Encrypt, so the browser shows no warning.
+
+- **Keep port 80 open.** The certificate lasts only 6 days. Caddy renews it by itself through that port.
+- **Only public IPv4 addresses work**, not home network ones such as `192.168.1.5`.
+- **If the address changes**, the old link stops working. Run `bash install.sh` again and it offers the new address. A name stays the same, so it is easier to keep.
+
+To switch an existing install, change the `DOMAIN=` line in `.env` to the IP address (or back to a name) and run `bash install.sh`. Every device then has to sign in again.
 
 ## Install it as an app
 
@@ -96,6 +107,7 @@ This needs the `https://` address, or `localhost` on the same computer. The mach
 - **Where documents are kept:** always in `knowledge.db` in the app's data volume, also when your chats are in PostgreSQL or Oracle. They are not part of the backups, so keep the original files.
 - **Voice typing:** switch it on in **Settings > Voice**. Your browser does the work, and most browsers, Chrome included, send the sound to their own company for it. It needs an `https://` address or `localhost`.
 - **Listen:** uses only voices installed on your device. If there is none for a language, such as Urdu, add one in the device's settings.
+- **Shared links:** open a chat's options and choose **Share**. Anyone with the link can read that chat without a password, so check it for private things first. Thinking, attached files and passages from your documents are left out, but an answer can repeat what was in them. Messages written later are not added until you choose that. A link icon in the sidebar marks shared chats. **Stop sharing** and deleting the chat both end the link. The link only works for others if they can reach your app, so it needs an install on a server.
 - **Usage page:** the cloud price is yours to set. It starts with the list price of GPT-5.4 mini from December 2026, so check the [current prices](https://developers.openai.com/api/docs/pricing). Deleted chats are not counted.
 - **Automatic backups:** the last 7 days, kept in the app's data volume. They undo a mistake, but they are lost together with the machine. Download a copy now and then.
 - **RAM:** after 15 minutes without a question the model leaves the RAM. It starts loading again as soon as you type your password or a message, or choose another model, so there is less to wait for. Change the time, or switch it off, in **Settings > Answers**.
@@ -188,7 +200,7 @@ The installer rebuilds the app and restarts it. It keeps `.env`, your password, 
 |---|---|
 | Code, `models.json` or anything you are unsure about | `bash install.sh` |
 | Only `README.md` | nothing |
-| Only `Caddyfile` | `sudo docker compose restart caddy` |
+| Only `Caddyfile` or `Caddyfile.ip` | `sudo docker compose restart caddy` |
 
 Old builds use disk space. Remove them now and then with `sudo docker image prune -f`.
 
@@ -219,6 +231,7 @@ Steps 8 to 10 take the longest, because the model runs on the CPU. The answer be
 - Every install stands alone: its own password, its own random key, its own data. There is no default password and nothing is shared with other installs.
 - There is one owner account. After 8 wrong passwords, that visitor is blocked for 15 minutes. Easy passwords are refused.
 - **Settings > Password** lists every signed-in device. Sign out one, or all others at once. An open page on that device goes back to the sign-in page within a few seconds, and signing out also ends the session on the server.
+- A shared chat is the only chat text that can be read without the password. Its link holds a random 128-bit code, and search engines are told not to list it.
 - Your password is saved only as a salted scrypt hash. It is not in `.env` or any other file.
 - The model starts loading while the password is being typed, so a visitor who has not signed in can trigger that too. They can only load your chosen model into free RAM, at most once a minute. They cannot replace a loaded model or read anything.
 - `.env` can hold your DuckDNS token. Keep that file private.

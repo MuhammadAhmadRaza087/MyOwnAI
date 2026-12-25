@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, BookOpen, Brain, Download, FileText, Paperclip, Pencil, RotateCcw, Square, X } from "lucide-react";
+import { ArrowUp, BookOpen, Brain, Download, FileText, Paperclip, Pencil, RotateCcw, Share2, Square, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -12,6 +12,7 @@ import { Files, MicButton, PickMenu, tokensOf, type Pick } from "./composer-part
 import { CopyButton, ListenButton, LiveMarkdown, Markdown, Reasoning, Sources } from "./message";
 import { DownloadButton } from "./models-view";
 import { Select } from "./select";
+import { ShareDialog } from "./share-dialog";
 import { useShell } from "./shell";
 import { Button, IconButton, inputClass, Loader, Notice, PageHeader, Working } from "./ui";
 
@@ -42,6 +43,7 @@ export function ChatView({ chatId }: { chatId: string | null }) {
   const [files, setFiles] = useState<ChatFile[]>([]);
   const [reading, setReading] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [personas, setPersonas] = useState<Persona[]>(from?.personas ?? []);
   const [personaId, setPersonaId] = useState<string | null>(from?.personaId ?? null);
   const [bases, setBases] = useState<KnowledgeBase[]>(from?.bases ?? []);
@@ -378,9 +380,15 @@ export function ChatView({ chatId }: { chatId: string | null }) {
       {dragging && <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-lg border-2 border-dashed border-accent bg-bg/90 font-medium">Drop a PDF, text or code file</div>}
       <PageHeader title={empty ? "" : (chats?.find((c) => c.id === chatId)?.title ?? title)} plain>
         {chatId && !!messages?.length && (
-          <IconButton label="Download this chat" disabled={busy} onClick={() => downloadChat(chatId, nameOf).catch((e: Error) => setError(e.message))}>
-            <Download size={16} />
-          </IconButton>
+          <div className="flex">
+            <IconButton label="Share this chat" disabled={busy} onClick={() => setSharing(true)}>
+              <Share2 size={16} />
+            </IconButton>
+            <IconButton label="Download this chat" disabled={busy} onClick={() => downloadChat(chatId, nameOf).catch((e: Error) => setError(e.message))}>
+              <Download size={16} />
+            </IconButton>
+            <ShareDialog chatId={chatId} open={sharing} onClose={() => setSharing(false)} />
+          </div>
         )}
       </PageHeader>
       <div
