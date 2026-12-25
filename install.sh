@@ -103,6 +103,49 @@ find_ip() {
     if public_ip "$ip"; then printf '%s' "$ip"; return; fi
   done
 }
+clean_address() { printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -d '[:space:]' | sed 's#^https\{0,1\}://##; s#/.*##'; }
+is_name() { printf '%s' "$1" | grep -Eq '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.[a-z][a-z0-9-]*[a-z0-9]$'; }
+# Sets DOMAIN to a name or to a public IP address.
+ask_address() {
+  local how
+  say "Which address should open the app?"
+  echo "  1) A free DuckDNS name     https://yourname.duckdns.org   needs a free account at https://www.duckdns.org"
+  echo "  2) My own domain           https://chat.example.com       must already point to this server"
+  echo "  3) The server's IP address https://203.0.113.10           no account and no name needed"
+  while :; do
+    how="$(ask 'Choose 1, 2 or 3: ')"; how="$(clean_address "$how")"
+    case "$how" in
+      1|2|3) break ;;
+      # An address typed here is an answer too.
+      *.*) if is_name "$how" || public_ip "$how"; then DOMAIN="$how"; return; fi ;;
+    esac
+    echo "Please choose 1, 2 or 3."
+  done
+  if [ "$how" = 3 ]; then
+    DOMAIN="$(find_ip)"
+    if [ -n "$DOMAIN" ]; then echo "Using the IP address $DOMAIN"; return; fi
+    echo "The IP address of this server could not be found."
+  fi
+  while :; do
+    case "$how" in
+      1) DOMAIN="$(ask 'Your DuckDNS name (for example myname.duckdns.org): ')"; DOMAIN="$(clean_address "$DOMAIN")"
+         case "$DOMAIN" in ''|*.*) ;; *) DOMAIN="$DOMAIN.duckdns.org" ;; esac
+         case "$DOMAIN" in *.duckdns.org) if is_name "$DOMAIN"; then return; fi ;; esac
+         echo "That is not a DuckDNS name. It looks like myname.duckdns.org." ;;
+      2) DOMAIN="$(ask 'Your domain (for example chat.example.com): ')"; DOMAIN="$(clean_address "$DOMAIN")"
+         if is_name "$DOMAIN"; then return; fi
+         echo "That is not a valid domain. It looks like chat.example.com." ;;
+      3) DOMAIN="$(ask 'Type the public IP address that your cloud provider shows: ')"; DOMAIN="$(clean_address "$DOMAIN")"
+         if public_ip "$DOMAIN"; then return; fi
+         echo "That is not a public IP address." ;;
+    esac
+  done
+}
+# The installer cannot change the firewall of the cloud provider.
+port_rules() {
+  echo "  In the Oracle console: Networking > Virtual cloud networks > your VCN > Security Lists > Default"
+  echo "  Add ingress rules: source 0.0.0.0/0, protocol TCP, destination ports 80 and 443"
+}
 ask_password() {
   while :; do
     PASSWORD="$(ask_secret 'Choose a password, 10 characters or more. It shows as * (Enter makes one for you): ')"
@@ -137,25 +180,15 @@ else
 
   DOMAIN=; DUCK_TOKEN=
   if [ "$MODE" = server ]; then
-    echo
-    echo "Get a free name at https://www.duckdns.org, or use a domain that already points to this server."
-    echo "No name? Press Enter to use the IP address of this server."
-    DOMAIN="$(ask 'Your address (for example myname.duckdns.org): ')"
-    DOMAIN="$(printf '%s' "$DOMAIN" | tr 'A-Z' 'a-z' | sed 's#^https\{0,1\}://##; s#/.*##')"
-    if [ -z "$DOMAIN" ]; then
-      DOMAIN="$(find_ip)"
-      [ -n "$DOMAIN" ] || fail "The IP address of this server could not be found. Run this again and type it."
-      echo "Using the IP address $DOMAIN"
-    elif is_ip "$DOMAIN"; then
-      public_ip "$DOMAIN" || fail "$DOMAIN is not a public IP address. Use the one your cloud provider shows as public."
-    else
-      printf '%s' "$DOMAIN" | grep -Eq '^[a-z0-9.-]+\.[a-z]+$' || fail "\"$DOMAIN\" is not a valid address."
-    fi
+    ask_address
     case "$DOMAIN" in *.duckdns.org)
       # Without the token the name keeps pointing at whatever computer created it.
       DUCK_TOKEN="$(ask_secret 'Paste your DuckDNS token and press Enter. It shows as *: ' '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}')"
       echo "Token received." ;;
     esac
+    say "Ports 80 and 443 must also be open at your cloud provider"
+    port_rules
+    echo "Not done yet? Do it in your browser now, while the app is being built."
   fi
 
   umask 077
@@ -249,9 +282,8 @@ if [ "$MODE" = server ]; then
   echo
   if [ -z "${LIVE:-}" ]; then
     say "The app is running, but $URL does not answer yet."
-    echo "Most often the cloud firewall is still closed. In the Oracle console open:"
-    echo "  Networking > Virtual cloud networks > your VCN > Security Lists > Default"
-    echo "  Add ingress rules: source 0.0.0.0/0, TCP, destination ports 80 and 443"
+    echo "Most often the cloud firewall is still closed:"
+    port_rules
     ! is_ip "$DOMAIN" || echo "Keep port 80 open: the certificate for an IP address is renewed every few days."
     echo "Caddy keeps trying on its own. Its log: $DOCKER compose logs caddy"
     exit 0

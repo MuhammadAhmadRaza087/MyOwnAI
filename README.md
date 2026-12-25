@@ -72,7 +72,7 @@ memory=6GB
 1. **Create the machine.** In the Oracle console go to Compute > Instances > Create. Pick Ubuntu, shape `VM.Standard.A1.Flex`, 2 OCPU and 12 GB memory. Save the SSH key. Give the boot volume 100 GB if you want several models.
 2. **Open the ports.** Go to Networking > Virtual cloud networks > your network > Security Lists > Default. Add two ingress rules: source `0.0.0.0/0`, protocol TCP, destination ports `80` and `443`. The installer cannot do this step for you.
 3. **Get a free address (optional).** Sign in at [duckdns.org](https://www.duckdns.org), create a name, and keep the page open for the token. You can skip this and [use the IP address](#use-the-ip-address-instead-of-a-name).
-4. **Install.** Connect with SSH and run the commands below. Choose "A cloud server", then enter a password, your DuckDNS name and the token. Without a name, press Enter when it asks for your address.
+4. **Install.** Connect with SSH and run the commands below. Choose "A cloud server" and a password. Then choose the address: a free DuckDNS name (it asks for the name and the token), your own domain, or the IP address of the server.
    ```sh
    git clone https://github.com/MuhammadAhmadRaza087/MyOwnAI.git myownai
    cd myownai
@@ -84,7 +84,7 @@ Oracle can take back free machines that look idle, and its free limits can chang
 
 ### Use the IP address instead of a name
 
-You do not need DuckDNS or a domain. When the installer asks for your address, press Enter. It finds the public IP address of the server, and the app opens at, for example, `https://203.0.113.10`. The connection is encrypted with a real certificate from Let's Encrypt, so the browser shows no warning.
+You do not need DuckDNS or a domain. When the installer asks which address should open the app, choose **The server's IP address**. It finds the public IP address of the server, and the app opens at, for example, `https://203.0.113.10`. The connection is encrypted with a real certificate from Let's Encrypt, so the browser shows no warning.
 
 - **Keep port 80 open.** The certificate lasts only 6 days. Caddy renews it by itself through that port.
 - **Only public IPv4 addresses work**, not home network ones such as `192.168.1.5`.
