@@ -204,6 +204,28 @@ The installer rebuilds the app and restarts it. It keeps `.env`, your password, 
 
 Old builds use disk space. Remove them now and then with `sudo docker image prune -f`.
 
+### Install a specific version
+
+The `main` branch always holds the latest version. Every version also has its own branch, such as `release/1.1.0`. All of them are in the [list of branches](https://github.com/MuhammadAhmadRaza087/MyOwnAI/branches).
+
+To install one, name its branch when you clone. Then go on with the usual install steps:
+
+```sh
+git clone -b release/1.1.0 https://github.com/MuhammadAhmadRaza087/MyOwnAI.git myownai
+```
+
+This copy stays on that version. The app still tells you about newer ones, but `git pull` does not install them. To move to the latest version:
+
+```sh
+git switch main
+git pull
+bash install.sh
+```
+
+On Windows, run the installer the same way as when you first installed the app.
+
+**Careful:** all copies on one machine use the same chats, models and password, even from different folders. Going back to an older version is not tested, so download a backup in the app first. New versions get the fixes, including security fixes. Older ones do not.
+
 ## How it works
 
 Everything runs on your machine. Pink arrows are the path of a question and its answer. Dashed arrows are used only in some setups.
