@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { getConfig, secretKey, updateConfig } from "./config";
+import { addSession, deviceName, dropSessions, findSession, type Session } from "./sessions";
 import { singleton } from "./singleton";
 
 export const SESSION_COOKIE = "mol_session";
@@ -47,10 +48,17 @@ export async function setPassword(password: string): Promise<void> {
 }
 
 /** Makes every session made so far invalid. */
-export const endSessions = () => void updateConfig((c) => c.owner && void c.owner.version++);
+export function endSessions(): void {
+  updateConfig((c) => c.owner && void c.owner.version++);
+  dropSessions(() => true);
+}
 
 export async function startSession(req: Request): Promise<void> {
-  (await cookies()).set(SESSION_COOKIE, createSession(), {
+  // Signing in again in the same browser replaces its old entry.
+  const old = await currentSession();
+  if (old) dropSessions((s) => s.id === old.id);
+  const ip = clientOf(req);
+  (await cookies()).set(SESSION_COOKIE, createSession(Date.now(), { name: deviceName(req.headers.get("user-agent")), ip: ip === "local" ? "" : ip }), {
     httpOnly: true,
     sameSite: "lax",
     secure: req.headers.get("x-forwarded-proto") === "https",
@@ -59,19 +67,24 @@ export async function startSession(req: Request): Promise<void> {
   });
 }
 
-export function createSession(now = Date.now()): string {
-  const body = `${getConfig().owner?.version ?? 0}.${Math.floor(now / 1000) + SESSION_SECONDS}`;
+export function createSession(now = Date.now(), from = { name: "Unknown device", ip: "" }): string {
+  const version = getConfig().owner?.version ?? 0;
+  const { id, expires } = addSession({ ...from, version, createdAt: now, expires: now + SESSION_SECONDS * 1000 });
+  const body = `${version}.${Math.floor(expires / 1000)}.${id}`;
   return `${body}.${sign(`session:${body}`)}`;
 }
 
-export function validSession(token: string | undefined, now = Date.now()): boolean {
-  const [version, expires, sig] = (token ?? "").split(".");
-  if (!sig) return false;
-  const want = Buffer.from(sign(`session:${version}.${expires}`));
+/** The session a cookie stands for, or null if it is forged, too old or was ended. */
+export function sessionOf(token: string | undefined, now = Date.now()): Session | null {
+  const [version, expires, id, sig] = (token ?? "").split(".");
+  if (!sig) return null;
+  const want = Buffer.from(sign(`session:${version}.${expires}.${id}`));
   const got = Buffer.from(sig);
-  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return false;
-  return Number(expires) * 1000 > now && Number(version) === getConfig().owner?.version;
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
+  return Number(expires) * 1000 > now && Number(version) === getConfig().owner?.version ? findSession(id) : null;
 }
+export const validSession = (token: string | undefined, now = Date.now()) => !!sessionOf(token, now);
+export const currentSession = async () => sessionOf((await cookies()).get(SESSION_COOKIE)?.value);
 
 /** Caddy appends the real client address, so the last entry is the one to trust. */
 export function clientOf(req: Request): string {

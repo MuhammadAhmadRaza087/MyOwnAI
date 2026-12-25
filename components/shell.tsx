@@ -12,6 +12,7 @@ type ShellState = {
   models: ModelView[] | null;
   system: SystemView | null;
   active: string | null;
+  chats: Chat[] | null;
   refreshModels: () => Promise<void>;
   refreshChats: () => Promise<void>;
   pickModel: (id: string) => Promise<void>;
@@ -107,6 +108,24 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => clearInterval(t);
   }, [downloading, loading, refreshModels]);
 
+  // Another device can end this session. This page then goes to the sign-in page by itself, at once when it comes back into view.
+  useEffect(() => {
+    let asking = false;
+    const check = () => {
+      if (asking) return;
+      asking = true;
+      call("/api/session").catch(() => {}).finally(() => (asking = false));
+    };
+    const t = setInterval(check, 3000);
+    document.addEventListener("visibilitychange", check);
+    addEventListener("pageshow", check);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", check);
+      removeEventListener("pageshow", check);
+    };
+  }, []);
+
   useEffect(() => setOpen(false), [pathname]);
 
   useEffect(() => {
@@ -147,7 +166,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [router]);
   const folders = [...new Set((chats ?? []).map((c) => c.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
-  const value = useMemo(() => ({ models, system, active, refreshModels, refreshChats, pickModel }), [models, system, active, refreshModels, refreshChats, pickModel]);
+  const value = useMemo(() => ({ models, system, active, chats, refreshModels, refreshChats, pickModel }), [models, system, active, chats, refreshModels, refreshChats, pickModel]);
   const nav = "flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-muted hover:bg-soft hover:text-ink aria-[current=page]:text-ink sm:min-h-8 aria-[current=page]:bg-soft aria-[current=page]:font-medium";
 
   return (

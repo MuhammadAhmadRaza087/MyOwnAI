@@ -1,8 +1,9 @@
 import { cookies } from "next/headers";
 import { ZodError } from "zod";
-import { SESSION_COOKIE, validSession } from "./auth";
+import { clientOf, SESSION_COOKIE, sessionOf } from "./auth";
 import { HOSTS } from "./env";
 import { ApiError, messageOf } from "./errors";
+import { touchSession } from "./sessions";
 
 type Ctx = { params: Promise<Record<string, string>> };
 type Handler = (req: Request, params: Record<string, string>) => unknown | Promise<unknown>;
@@ -55,13 +56,18 @@ export function limitBody(req: Request, max: number): Request {
 }
 
 /** Wraps a route: host, same-origin and owner checks, a size limit, JSON in and out, one error shape. */
-export function api(handler: Handler, opts: { public?: boolean; maxBody?: number } = {}) {
+export function api(handler: Handler, opts: { public?: boolean; maxBody?: number; quiet?: boolean } = {}) {
   return async (req: Request, ctx: Ctx): Promise<Response> => {
     let owner = false;
     try {
       if (!knownHost(req.headers.get("host"))) throw new ApiError(403, "This address is not allowed. Add it to ALLOWED_HOSTS in the .env file, then run: docker compose up -d");
       if (req.method !== "GET" && !sameOrigin(req)) throw new ApiError(403, "Cross-site request refused.");
-      owner = validSession((await cookies()).get(SESSION_COOKIE)?.value);
+      const session = sessionOf((await cookies()).get(SESSION_COOKIE)?.value);
+      owner = !!session;
+      if (session && !opts.quiet) {
+        const ip = clientOf(req);
+        touchSession(session, ip === "local" ? "" : ip);
+      }
       if (!opts.public && !owner) throw new ApiError(401, "Please sign in.");
       const out = await handler(limitBody(req, opts.maxBody ?? (opts.public ? 4096 : MB)), (await ctx.params) ?? {});
       return out instanceof Response ? out : Response.json(out ?? { ok: true }, { headers: { "cache-control": "no-store" } });

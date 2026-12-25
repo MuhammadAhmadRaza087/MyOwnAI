@@ -70,7 +70,8 @@ export function getConfig(): Config {
 }
 
 export function updateConfig(change: (c: Config) => void): Config {
-  const next = structuredClone(getConfig());
+  // Read again first: scripts/set-password.mjs may have written a new password since the last time.
+  const next = fs.existsSync(file()) ? load() : structuredClone(getConfig());
   change(next);
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const tmp = `${file()}.tmp`;

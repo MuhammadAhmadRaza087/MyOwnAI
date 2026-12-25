@@ -58,6 +58,11 @@ export async function deleteModel(id: string): Promise<void> {
   const model = findModel(id);
   assertIdle();
   await cancelDownload(id);
+  if (traffic.picked === id) traffic.picked = null;
+  if (traffic.warming?.id === id) {
+    traffic.warming.abort.abort();
+    await traffic.warming.done;
+  }
   if (isInstalled(id)) {
     await unloadModel(id);
     try {

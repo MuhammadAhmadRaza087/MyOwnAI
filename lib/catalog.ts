@@ -93,7 +93,13 @@ export function parseHfUrl(text: string): { repo: string; revision: string; file
   } catch {
     throw new ApiError(400, "Paste the full link to a .gguf file on Hugging Face.");
   }
-  const [owner, name, kind, revision, ...rest] = u.pathname.slice(1).split("/").map(decodeURIComponent);
+  let parts: string[];
+  try {
+    parts = u.pathname.slice(1).split("/").map(decodeURIComponent);
+  } catch {
+    throw new ApiError(400, "This link is damaged. Copy it again from the file's page on Hugging Face.");
+  }
+  const [owner, name, kind, revision, ...rest] = parts;
   const file = rest.join("/");
   if (u.protocol !== "https:" || !["huggingface.co", "www.huggingface.co", "hf.co"].includes(u.hostname)) throw new ApiError(400, "Only https://huggingface.co links work here.");
   if (!["blob", "resolve"].includes(kind) || !/\.gguf$/i.test(file) || rest.includes("..")) throw new ApiError(400, "Open the .gguf file on Hugging Face and copy that page's link.");
@@ -110,7 +116,7 @@ export async function addCustomModel(url: string): Promise<CatalogModel> {
   if (!res.ok) throw new ApiError(502, `Hugging Face answered with an error (${res.status}).`);
   const info = (await res.json()) as {
     sha: string;
-    cardData?: { license?: string };
+    cardData?: { license?: string | string[] };
     gguf?: { architecture?: string; context_length?: number; chat_template?: string };
     siblings: { rfilename: string; size?: number; lfs?: { sha256?: string } }[];
   };
@@ -123,9 +129,14 @@ export async function addCustomModel(url: string): Promise<CatalogModel> {
   const gb = found.size / 1024 ** 3;
   const template = info.gguf?.chat_template ?? "";
   const stem = file.split("/").pop()!.replace(/\.gguf$/i, "");
+  if (allModels().some((m) => m.repo === repo && m.file === file)) throw new ApiError(409, "This model is already in your list.");
+  const idOf = (text: string) => `custom-${text.toLowerCase().replace(/[^a-z0-9._-]+/g, "-")}`.slice(0, 80);
+  // Different people publish files with the same name, so a second one also carries its owner's.
+  const owner = repo.split("/")[0];
+  const taken = allModels().some((m) => m.id === idOf(stem));
   const model = modelSchema.parse({
-    id: `custom-${stem.toLowerCase().replace(/[^a-z0-9._-]+/g, "-")}`.slice(0, 80),
-    name: stem.slice(0, 120),
+    id: idOf(taken ? `${owner}-${stem}` : stem),
+    name: (taken ? `${stem} (${owner})` : stem).slice(0, 120),
     category: "Your models",
     description: `Added by you from ${repo}.`,
     repo,
@@ -137,7 +148,7 @@ export async function addCustomModel(url: string): Promise<CatalogModel> {
     recommendedRamGb: Math.ceil(gb * 2 + 3),
     maxContext: info.gguf?.context_length ?? 8192,
     thinking: template.includes("enable_thinking") ? "toggle" : /<think>/.test(template) ? "always" : "none",
-    license: (info.cardData?.license ?? "See model page").slice(0, 80),
+    license: ([info.cardData?.license ?? []].flat().join(", ") || "See model page").slice(0, 80),
     licenseUrl: `https://huggingface.co/${repo}`,
   });
   if (allModels().some((m) => m.id === model.id)) throw new ApiError(409, "This model is already in your list.");

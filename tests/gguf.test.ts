@@ -72,3 +72,14 @@ test("another engine version is trusted with new models, but not with ones that 
 test("the list belongs to the engine version that is installed", () => {
   expect(fs.readFileSync("docker-compose.yml", "utf8")).toContain(`llama.cpp:server-${known.engine}}`);
 });
+
+test("the same file name from two people makes two models, and a damaged link is explained", async () => {
+  const { addCustomModel, allModels } = await import("@/lib/catalog");
+  const add = (owner: string) => addCustomModel(`https://huggingface.co/${owner}/twins/blob/main/good.gguf`);
+  const [a, b] = [await add("first"), await add("Second")];
+  expect(a.id).not.toBe(b.id);
+  expect(b.name).toContain("Second");
+  await expect(add("Second")).rejects.toThrow("already in your list");
+  expect(allModels().filter((m) => m.repo.endsWith("/twins"))).toHaveLength(2);
+  await expect(addCustomModel("https://huggingface.co/a/b/blob/main/100%.gguf")).rejects.toThrow("damaged");
+});

@@ -9,22 +9,40 @@ say()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\n\033[31mStopped:\033[0m %s\n' "$*" >&2; exit 1; }
 # Read from the terminal, because stdin is the script itself when it is piped into bash.
 ask()  { local a; read -r -p "$1" a </dev/tty || fail "This installer needs a terminal to ask questions."; printf '%s' "$a"; }
-# The same, but what is typed stays off the screen.
+# The same for secrets: every character shows as *, so you can see that a paste arrived.
 # With a pattern as $2 it reads on until a line holds a match, because copied text often starts with an empty line.
 # Anything pasted a second time is thrown away, or the terminal would print it later.
 ask_secret() (
   old="$(stty -g </dev/tty 2>/dev/null)" || fail "This installer needs a terminal to ask questions."
   trap 'stty "$old" </dev/tty' EXIT
-  stty -echo </dev/tty
+  exec 3</dev/tty
+  stty -echo -icanon min 1 time 0 <&3
+  a=
   printf '%s' "$1" >/dev/tty
   while :; do
-    read -r -s a </dev/tty || fail "This installer needs a terminal to ask questions."
-    [ -n "${2:-}" ] || break
-    m="$(printf '%s' "$a" | grep -oE "$2" | head -n 1 || true)"
-    if [ -n "$m" ]; then a="$m"; break; fi
-    [ -z "$(printf '%s' "$a" | tr -d '[:space:]')" ] || printf '\nThat is not a full token. Paste it again: ' >/dev/tty
+    IFS= read -r -s -n 1 -u 3 c || fail "This installer needs a terminal to ask questions."
+    case "$c" in
+      '') # Enter
+        if [ -z "${2:-}" ]; then
+          # Text pasted with an empty first line is still on its way.
+          if [ -n "$a" ] || ! IFS= read -r -s -n 1 -t 1 -u 3 c; then break; fi
+          [ -z "$c" ] || { a="$c"; printf '*' >/dev/tty; }
+          continue
+        fi
+        m="$(printf '%s' "$a" | grep -oE "$2" | head -n 1 || true)"
+        if [ -n "$m" ]; then a="$m"; break; fi
+        [ -z "$a" ] || printf '\nThat is not a full token. Paste it again: ' >/dev/tty
+        a= ;;
+      $'\177'|$'\b') [ -z "$a" ] || { a="${a%?}"; printf '\b \b' >/dev/tty; } ;;
+      $'\025') while [ -n "$a" ]; do a="${a%?}"; printf '\b \b' >/dev/tty; done ;; # Ctrl+U clears the line
+      $'\033') # Arrow keys and the like are not part of a password.
+        if IFS= read -r -s -n 1 -t 1 -u 3 c && [ "$c" = '[' ]; then
+          while IFS= read -r -s -n 1 -t 1 -u 3 c; do case "$c" in [A-Za-z~]) break ;; esac; done
+        fi ;;
+      *) a="$a$c"; printf '*' >/dev/tty ;;
+    esac
   done
-  stty -icanon min 0 time 3 </dev/tty; cat </dev/tty >/dev/null 2>&1 || true
+  stty min 0 time 3 <&3; cat <&3 >/dev/null 2>&1 || true
   echo >/dev/tty; printf '%s' "$a"
 )
 
@@ -64,7 +82,7 @@ get_env() { [ -f .env ] && sed -n "s/^$1=//p" .env | tail -n 1 || true; }
 MODE=; PASSWORD=; NEW_ENV=
 ask_password() {
   while :; do
-    PASSWORD="$(ask_secret 'Choose a password, 10 characters or more. It stays hidden (Enter makes one for you): ')"
+    PASSWORD="$(ask_secret 'Choose a password, 10 characters or more. It shows as * (Enter makes one for you): ')"
     if [ -z "$PASSWORD" ]; then PASSWORD="$(od -An -N9 -tx1 /dev/urandom | tr -d ' \n')"; echo "Your password: $PASSWORD"; break; fi
     if [ "${#PASSWORD}" -lt 10 ]; then echo "That is too short."; continue; fi
     [ "$(ask_secret 'Type it again: ')" = "$PASSWORD" ] && break
@@ -103,7 +121,7 @@ else
     printf '%s' "$DOMAIN" | grep -Eq '^[a-z0-9.-]+\.[a-z]+$' || fail "\"$DOMAIN\" is not a valid address."
     case "$DOMAIN" in *.duckdns.org)
       # Without the token the name keeps pointing at whatever computer created it.
-      DUCK_TOKEN="$(ask_secret 'Paste your DuckDNS token and press Enter. Nothing shows while you paste: ' '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}')"
+      DUCK_TOKEN="$(ask_secret 'Paste your DuckDNS token and press Enter. It shows as *: ' '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}')"
       echo "Token received." ;;
     esac
   fi

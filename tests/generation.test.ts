@@ -49,3 +49,8 @@ test("stream parsing survives chunks cut anywhere, even inside a letter", async 
   for await (const d of sseData(body)) out.push(d);
   expect(out).toEqual(['{"a":"سلام"}', "[DONE]"]);
 });
+
+test("a question asked after a stopped answer is joined to the one before", () => {
+  const out = trimTurns("sys", [turn("user", "one"), turn("user", "two"), turn("assistant", "ok"), turn("user", "three")], 5000);
+  expect(out).toEqual([{ role: "system", content: "sys" }, turn("user", "one\n\ntwo"), turn("assistant", "ok"), turn("user", "three")]);
+});

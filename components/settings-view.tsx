@@ -1,11 +1,11 @@
 "use client";
 
-import { Download, Plus, Trash2, Upload } from "lucide-react";
+import { Download, Monitor, Plus, Smartphone, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
 import { call, gb } from "@/lib/client";
 import pkg from "../package.json";
-import type { Persona, Settings, SslMode } from "@/lib/types";
+import type { Device, Persona, Settings, SslMode } from "@/lib/types";
 import { canListen } from "@/lib/speech";
 import { Select } from "./select";
 import { useShell } from "./shell";
@@ -599,6 +599,8 @@ function Backup() {
 function Password() {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  // A new password ends the other sessions, so the list below is loaded again.
+  const [changes, setChanges] = useState(0);
   const [result, setResult] = useState<Result>(null);
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -606,6 +608,7 @@ function Password() {
       await call("/api/auth/password", { body: { current, next } });
       setCurrent("");
       setNext("");
+      setChanges((n) => n + 1);
       setResult({ tone: "good", text: "Password changed. Other devices were signed out." });
     } catch (err) {
       setResult({ tone: "bad", text: (err as Error).message });
@@ -624,21 +627,78 @@ function Password() {
         </div>
         <Button type="submit">Change password</Button>
       </form>
-      <div className="border-t border-line pt-4">
-        <h3 className="font-medium">Other devices</h3>
-        <p className="mt-0.5 mb-3 text-sm text-muted">Lost a phone, or signed in on someone else's computer? This ends every session except this one.</p>
-        <Button
-          onClick={() =>
-            call("/api/auth/devices", { method: "DELETE" })
-              .then(() => setResult({ tone: "good", text: "All other devices were signed out." }))
-              .catch((e: Error) => setResult({ tone: "bad", text: e.message }))
-          }
-        >
+      {result && <Notice tone={result.tone}>{result.text}</Notice>}
+      <Devices key={changes} />
+    </Section>
+  );
+}
+
+const ago = (s: number) => {
+  if (s < 90) return "Active now";
+  const [n, unit] = s < 3600 ? [s / 60, "minute"] : s < 86_400 ? [s / 3600, "hour"] : [s / 86_400, "day"];
+  return `Active ${new Intl.RelativeTimeFormat("en", { numeric: "always" }).format(-Math.round(n), unit as Intl.RelativeTimeFormatUnit)}`;
+};
+
+function Devices() {
+  const [list, setList] = useState<Device[] | null>(null);
+  const [result, setResult] = useState<Result>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => setList((await call<{ devices: Device[] }>("/api/auth/devices")).devices), []);
+  useEffect(() => {
+    load().catch((e: Error) => setResult({ tone: "bad", text: e.message }));
+    const t = setInterval(() => void (document.hidden || load().catch(() => {})), 10_000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  async function signOut(path: string, done: string) {
+    setBusy(true);
+    try {
+      await call(`/api/auth/devices${path}`, { method: "DELETE" });
+      setResult({ tone: "good", text: done });
+    } catch (e) {
+      setResult({ tone: "bad", text: (e as Error).message });
+    }
+    await load().catch(() => {});
+    setBusy(false);
+  }
+
+  return (
+    <div className="space-y-3 border-t border-line pt-4">
+      <div>
+        <h3 className="font-medium">Signed-in devices</h3>
+        <p className="mt-0.5 text-sm text-muted">See one you do not know? Sign it out, then change your password. A device that is signed out leaves the app within a few seconds.</p>
+      </div>
+      {!list && !result && <Loader />}
+      {list && (
+        <ul className="divide-y divide-line rounded-lg border border-line bg-panel">
+          {list.map((d) => (
+            <li key={d.id} className="flex items-center gap-3 py-2 pr-2 pl-4">
+              {/iPhone|iPad|Android/.test(d.name) ? <Smartphone size={18} className="shrink-0 text-muted" /> : <Monitor size={18} className="shrink-0 text-muted" />}
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">
+                  {d.name}
+                  {d.current && <span className="ml-2 text-sm font-normal text-good">This device</span>}
+                </p>
+                <p className="text-xs text-muted">
+                  {[ago(d.current ? 0 : d.idleSeconds), `signed in ${new Date(d.createdAt).toLocaleDateString("en", { day: "numeric", month: "short" })}`, d.ip].filter(Boolean).join(" · ")}
+                </p>
+              </div>
+              {!d.current && (
+                <Button look="quiet" disabled={busy} aria-label={`Sign out ${d.name}`} onClick={() => void signOut(`/${d.id}`, `${d.name} was signed out.`)}>
+                  Sign out
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {list && list.length > 1 && (
+        <Button disabled={busy} onClick={() => void signOut("", "All other devices were signed out.")}>
           Sign out other devices
         </Button>
-      </div>
+      )}
       {result && <Notice tone={result.tone}>{result.text}</Notice>}
-    </Section>
+    </div>
   );
 }
 

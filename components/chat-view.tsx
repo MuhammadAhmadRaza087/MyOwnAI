@@ -28,7 +28,7 @@ const hasMouse = () => !matchMedia("(pointer: coarse)").matches;
 export function ChatView({ chatId }: { chatId: string | null }) {
   const router = useRouter();
   const [from] = useState(() => (chatId && handover?.chatId === chatId ? handover : null));
-  const { models, active, pickModel, refreshChats, refreshModels } = useShell();
+  const { models, active, chats, pickModel, refreshChats, refreshModels } = useShell();
   const [messages, setMessages] = useState<Message[] | null>(from?.messages ?? (chatId ? null : []));
   const [live, setLive] = useState<LiveState | null>(null);
   const [title, setTitle] = useState("");
@@ -376,7 +376,7 @@ export function ChatView({ chatId }: { chatId: string | null }) {
       }}
     >
       {dragging && <div className="pointer-events-none absolute inset-2 z-20 grid place-items-center rounded-lg border-2 border-dashed border-accent bg-bg/90 font-medium">Drop a PDF, text or code file</div>}
-      <PageHeader title={empty ? "" : title} plain>
+      <PageHeader title={empty ? "" : (chats?.find((c) => c.id === chatId)?.title ?? title)} plain>
         {chatId && !!messages?.length && (
           <IconButton label="Download this chat" disabled={busy} onClick={() => downloadChat(chatId, nameOf).catch((e: Error) => setError(e.message))}>
             <Download size={16} />

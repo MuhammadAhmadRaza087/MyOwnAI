@@ -1,9 +1,12 @@
+import { cookies } from "next/headers";
 import { api } from "@/lib/api";
+import { SESSION_COOKIE, validSession } from "@/lib/auth";
 import { subscribe } from "@/lib/generation";
 import type { StreamEvent } from "@/lib/types";
 
 /** One JSON object per line. Starts with everything written so far, so a reload can rejoin. */
-export const GET = api((_req, { id }) => {
+export const GET = api(async (_req, { id }) => {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const encoder = new TextEncoder();
   let leave: (() => void) | null = null;
   let ping: NodeJS.Timeout | undefined;
@@ -15,6 +18,11 @@ export const GET = api((_req, { id }) => {
     start(controller) {
       const send = (e: StreamEvent) => {
         try {
+          // A device that was signed out must not go on reading an answer it had already opened.
+          if (!validSession(token)) {
+            stop();
+            return controller.close();
+          }
           controller.enqueue(encoder.encode(`${JSON.stringify(e)}\n`));
           if (e.t === "done" || e.t === "error") {
             stop();

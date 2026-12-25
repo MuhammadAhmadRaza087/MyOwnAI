@@ -26,12 +26,19 @@ export function parsePgUrl(text: string): PgConfig {
   // Without sslmode, chats would cross the internet unencrypted. A server on this machine or home network may do without.
   const near = /^(localhost|127\.|10\.\d+\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[|[^.]+$)|\.(local|internal)$/i.test(u.hostname);
   const ssl: SslMode = mode === "verify-full" || mode === "verify-ca" ? "verify" : mode === "require" || mode === "prefer" || (!mode && !near) ? "require" : "disable";
+  const plain = (part: string) => {
+    try {
+      return decodeURIComponent(part);
+    } catch {
+      throw new ApiError(400, 'The URL has a "%" that is not part of a code. Write it as %25, or use "Fill in details" instead.');
+    }
+  };
   return pgConfigSchema.parse({
-    host: decodeURIComponent(u.hostname).replace(/^\[|\]$/g, ""),
+    host: plain(u.hostname).replace(/^\[|\]$/g, ""),
     port: u.port || 5432,
-    database: decodeURIComponent(u.pathname.slice(1)),
-    user: decodeURIComponent(u.username),
-    password: decodeURIComponent(u.password),
+    database: plain(u.pathname.slice(1)),
+    user: plain(u.username),
+    password: plain(u.password),
     ssl,
   });
 }

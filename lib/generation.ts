@@ -73,7 +73,14 @@ export function trimTurns(system: string, turns: Turn[], budget: number): Turn[]
   for (let gone = 0; gone < drop && start < turns.length - 1; start++) gone += sizes[start];
   // Several chat templates reject a conversation that opens with the assistant.
   while (start < turns.length - 1 && turns[start].role === "assistant") start++;
-  return [...head, ...turns.slice(start)];
+  // A question whose answer was stopped is followed by the next question. The same templates want strict turns, so join them.
+  const kept: Turn[] = [];
+  for (const t of turns.slice(start)) {
+    const last = kept.at(-1);
+    if (last?.role === t.role) kept[kept.length - 1] = { ...last, content: `${last.content}\n\n${t.content}` };
+    else kept.push(t);
+  }
+  return [...head, ...kept];
 }
 
 /** Splits a server-sent-event stream into its data payloads. */

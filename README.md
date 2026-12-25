@@ -218,7 +218,7 @@ Steps 8 to 10 take the longest, because the model runs on the CPU. The answer be
 
 - Every install stands alone: its own password, its own random key, its own data. There is no default password and nothing is shared with other installs.
 - There is one owner account. After 8 wrong passwords, that visitor is blocked for 15 minutes. Easy passwords are refused.
-- Lost a phone? **Settings > Password > Sign out other devices** ends every other session.
+- **Settings > Password** lists every signed-in device. Sign out one, or all others at once. An open page on that device goes back to the sign-in page within a few seconds, and signing out also ends the session on the server.
 - Your password is saved only as a salted scrypt hash. It is not in `.env` or any other file.
 - The model starts loading while the password is being typed, so a visitor who has not signed in can trigger that too. They can only load your chosen model into free RAM, at most once a minute. They cannot replace a loaded model or read anything.
 - `.env` can hold your DuckDNS token. Keep that file private.

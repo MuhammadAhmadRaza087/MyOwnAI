@@ -128,3 +128,6 @@ export type Settings = {
 };
 
 export type SslMode = "disable" | "require" | "verify";
+
+/** One signed-in device, as Settings shows it. */
+export type Device = { id: string; name: string; ip: string; createdAt: number; idleSeconds: number; current: boolean };

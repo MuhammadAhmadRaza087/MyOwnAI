@@ -12,11 +12,15 @@ export function KnowledgeView() {
   const [v, setV] = useState<View | null>(null);
   const [error, setError] = useState("");
   const [name, setName] = useState<string | null>(null);
-  const refresh = useCallback(async () => setV(await call<View>("/api/knowledge")), []);
+  const [offline, setOffline] = useState("");
+  const refresh = useCallback(async () => {
+    setV(await call<View>("/api/knowledge"));
+    setOffline("");
+  }, []);
   const d = v?.model.download;
   const active = !!v && (v.left > 0 || (!!d && ["queued", "downloading", "verifying"].includes(d.status)));
   useEffect(() => {
-    const tick = () => void (document.hidden || refresh().catch((e: Error) => setError(e.message)));
+    const tick = () => void (document.hidden || refresh().catch((e: Error) => setOffline(e.message)));
     tick();
     const t = setInterval(tick, active ? 1500 : 15_000);
     return () => clearInterval(t);
@@ -50,8 +54,8 @@ export function KnowledgeView() {
       <div className="relative min-h-0 flex-1 overflow-y-auto">
         <div className="max-w-3xl space-y-4 p-4 sm:p-6">
           <p className="text-muted">Add documents once, then ask about them in any chat. Choose a knowledge base with the book button in the message box, or by typing /.</p>
-          {error && <Notice tone="bad">{error}</Notice>}
-          {!v && !error && <Loader />}
+          {(error || offline) && <Notice tone="bad">{error || offline}</Notice>}
+          {!v && !error && !offline && <Loader />}
           {v && !v.model.installed && <SearchModel view={v} onAction={(method) => void run(() => call(`/api/models/${v.model.id}/download`, { method }))} />}
           {v?.model.installed && v.left > 0 && (
             <p role="status" className="text-sm text-muted">

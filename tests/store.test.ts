@@ -152,3 +152,7 @@ test("the Oracle driver loads, and an unreachable database is explained", async 
   await expect(switchDb({ kind: "oracle", config }, true)).rejects.toThrow(/did not answer/);
   expect(getConfig().db.kind).toBe("sqlite");
 });
+
+test("a password with a loose % in a URL is explained", () => {
+  expect(() => parsePgUrl("postgres://me:50%off@localhost/app")).toThrow("%25");
+});

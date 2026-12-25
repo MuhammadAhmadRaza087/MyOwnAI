@@ -15,7 +15,7 @@ $ErrorActionPreference = 'Stop'
 
 function New-Password {
     while ($true) {
-        $Password = Read-Secret 'Choose a password, 10 characters or more. It stays hidden (Enter makes one for you)'
+        $Password = Read-Secret 'Choose a password, 10 characters or more. It shows as * (Enter makes one for you)'
         if (-not $Password) {
             $Bytes = New-Object byte[] 9
             [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($Bytes)

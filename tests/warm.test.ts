@@ -130,3 +130,13 @@ test("a question that arrives during the unload waits for it and loads the model
   expect(calls).toEqual(["load qwen3.5-4b", "unload qwen3.5-4b", "load qwen3.5-4b"]);
   expect(inRam()).toContain("qwen3.5-4b");
 });
+
+test("a model deleted while it loads does not stay on the screen as loading", async () => {
+  const { deleteModel } = await import("@/lib/models");
+  w.warmUp("qwen3.5-2b", true);
+  await wait(100);
+  expect(e.traffic.warming?.id).toBe("qwen3.5-2b");
+  await deleteModel("qwen3.5-2b");
+  expect(e.traffic.warming).toBeNull();
+  expect(e.isInstalled("qwen3.5-2b")).toBe(false);
+});
