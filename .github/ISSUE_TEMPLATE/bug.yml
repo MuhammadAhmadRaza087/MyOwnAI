@@ -1,0 +1,39 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Security problem? Do not post it here. Follow SECURITY.md instead."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what you got. A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: MyOwnAI version
+      placeholder: 1.2.0 (Settings > About)
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it run?
+      options: [Windows, macOS, Linux computer, Oracle Cloud server, Other server]
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: RAM and model
+      placeholder: 16 GB, Qwen 3.5 4B
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "From `docker compose logs --tail 100`. Remove passwords, addresses and private text first."
+      render: text

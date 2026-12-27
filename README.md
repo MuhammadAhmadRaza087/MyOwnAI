@@ -4,7 +4,20 @@
 
 **Your machine. Your data. Your AI.**
 
+[![Check](https://github.com/MuhammadAhmadRaza087/MyOwnAI/actions/workflows/check.yml/badge.svg?branch=latest)](https://github.com/MuhammadAhmadRaza087/MyOwnAI/actions/workflows/check.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Contributions welcome](https://img.shields.io/badge/contributions-welcome-brightgreen)](CONTRIBUTING.md)
+
 A free, self-hosted AI chat that runs on your own computer or server. By [Ghost Dev Explains](https://ghostdevexplains.com).
+
+**[▶ Watch the video tutorial](https://youtu.be/ylcENJYaEjc)**
+
+[Install](#install-on-your-computer) · [Free cloud server](#install-on-a-free-oracle-cloud-machine) · [Models](#models) · [Video guides](#video-guides) · [Contribute](#contributing)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+  <img src="docs/screenshot-light.png" alt="The Models page. Each model shows its download size, the RAM it needs and whether it fits this machine.">
+</picture>
 
 - Streaming answers, chat history, search and dark mode, on desktop and phone
 - Ask about a PDF, text or code file, and see how long reading it will take before you send it
@@ -308,9 +321,15 @@ For a release, raise `version` in `package.json`. Installed copies compare it wi
 
 Built with [Next.js](https://nextjs.org) and [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
+## Contributing
+
+Help is welcome, also without code: report your speed, a bug or a confusing step. For code, start with a [good first issue](https://github.com/MuhammadAhmadRaza087/MyOwnAI/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) and read [CONTRIBUTING.md](CONTRIBUTING.md).
+
+If MyOwnAI is useful to you, a star helps other people find it.
+
 ## Video guides
 
-Tutorials are on [YouTube](https://www.youtube.com/@ghostdevexplains) and [ghostdevexplains.com](https://ghostdevexplains.com).
+Start with the [MyOwnAI tutorial](https://youtu.be/ylcENJYaEjc). More tutorials are on [YouTube](https://www.youtube.com/@ghostdevexplains) and [ghostdevexplains.com](https://ghostdevexplains.com).
 
 ## License
 
