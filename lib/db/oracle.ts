@@ -28,6 +28,9 @@ export function explainOracleError(e: unknown): string {
   return text;
 }
 
+/** Every place in the pool was taken for the whole wait. */
+const poolIsStuck = (e: unknown) => (e as { code?: string } | null)?.code === "NJS-040";
+
 type Row = Record<string, string | number | null>;
 const toChat = (r: Row): Chat => ({ id: r.ID as string, title: (r.TITLE as string) ?? "", model: r.MODEL_ID as string | null, pinned: Number(r.PINNED) === 1, folder: (r.FOLDER as string) ?? "", persona: r.PERSONA as string | null, createdAt: Number(r.CREATED_AT), updatedAt: Number(r.UPDATED_AT) });
 const toMessage = (r: Row): Message => ({
@@ -71,8 +74,14 @@ const COLUMNS: [string, string, string][] = [
 export class OracleStore implements ChatStore {
   readonly kind = "oracle" as const;
   private keepAwake: NodeJS.Timeout;
+  private renewing: Promise<void> | null = null;
+  /** False until the tables are there, and again after close(). Only an open store replaces its pool. */
+  private ready = false;
 
-  private constructor(private pool: Pool) {
+  private constructor(
+    private pool: Pool,
+    private newPool: () => Promise<Pool>,
+  ) {
     // Free databases are stopped after a stretch with no activity.
     this.keepAwake = setInterval(() => void this.rows("SELECT COUNT(*) AS n FROM mol_chats").catch((e) => console.error("Oracle keep-awake failed:", e.message)), 12 * 60 * 60 * 1000);
     this.keepAwake.unref();
@@ -82,22 +91,26 @@ export class OracleStore implements ChatStore {
     const { default: oracledb } = await import("oracledb");
     oracledb.fetchAsString = [oracledb.CLOB];
     oracledb.outFormat = oracledb.OUT_FORMAT_OBJECT;
-    const pool = await oracledb.createPool({
-      connectString: quickRetry(c.connectString),
-      user: c.user,
-      password: c.password,
-      ...(c.wallet ? { walletContent: c.wallet, walletPassword: c.walletPassword } : {}),
-      connectTimeout: 20,
-      poolMin: 0,
-      poolMax: 4,
-      queueTimeout: 30_000,
-    });
-    const store = new OracleStore(pool);
+    const newPool = () =>
+      oracledb.createPool({
+        connectString: quickRetry(c.connectString),
+        user: c.user,
+        password: c.password,
+        ...(c.wallet ? { walletContent: c.wallet, walletPassword: c.walletPassword } : {}),
+        connectTimeout: 20,
+        // Minutes. Notices a connection that a firewall or a stopped database dropped without a word.
+        expireTime: 1,
+        poolMin: 0,
+        poolMax: 4,
+        queueTimeout: 30_000,
+      });
+    const store = new OracleStore(await newPool(), newPool);
     try {
       const have = new Set((await store.rows("SELECT object_name AS name FROM user_objects WHERE object_name LIKE 'MOL%'")).map((r) => r.NAME));
       for (const [name, ddl] of TABLES) if (!have.has(name)) await store.run((db) => db.execute(ddl));
       const columns = new Set((await store.rows("SELECT table_name || '.' || column_name AS name FROM user_tab_columns WHERE table_name LIKE 'MOL%'")).map((r) => r.NAME));
       for (const [table, column, type] of COLUMNS) if (!columns.has(`${table}.${column}`)) await store.run((db) => db.execute(`ALTER TABLE ${table} ADD (${column} ${type})`));
+      store.ready = true;
       return store;
     } catch (e) {
       await store.close().catch(() => {});
@@ -105,10 +118,38 @@ export class OracleStore implements ChatStore {
     }
   }
 
+  /**
+   * The driver has no time limit on signing in, and a connection that hangs there blocks the whole pool for good.
+   * So when no place comes free, a new pool takes over. Nothing has been sent yet, so trying again is safe.
+   */
+  private async connect(): Promise<Connection> {
+    const pool = this.pool;
+    try {
+      return await pool.getConnection();
+    } catch (e) {
+      if (!poolIsStuck(e) || !this.ready) throw e;
+      // Many requests give up at the same moment. Only the first one replaces the pool.
+      if (this.pool === pool) await (this.renewing ??= this.renew().finally(() => (this.renewing = null)));
+      return this.pool.getConnection();
+    }
+  }
+
+  private async renew(): Promise<void> {
+    console.error("Oracle connections are stuck. Starting with new ones.");
+    const fresh = await this.newPool();
+    if (!this.ready) return fresh.close(0);
+    const old = this.pool;
+    this.pool = fresh;
+    // Work that is still running gets a minute to finish. Not awaited, because closing a stuck pool can take forever.
+    void old.close(60).catch(() => {});
+  }
+
   /** One connection, one transaction: commits at the end, undoes everything on an error. */
   private async run<T>(work: (db: Connection) => Promise<T>): Promise<T> {
-    const db = await this.pool.getConnection();
+    const db = await this.connect();
     try {
+      // Per round trip, so a long import is fine.
+      db.callTimeout = 60_000;
       const out = await work(db);
       await db.commit();
       return out;
@@ -125,8 +166,12 @@ export class OracleStore implements ChatStore {
   }
 
   async close(): Promise<void> {
+    this.ready = false;
     clearInterval(this.keepAwake);
-    await this.pool.close(0);
+    // A stuck pool never finishes closing, and that must not hold up a database switch or an error message.
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<void>((done) => (timer = setTimeout(done, 3000)));
+    await Promise.race([this.pool.close(0), limit]).finally(() => clearTimeout(timer));
   }
 
   async listChats(search = ""): Promise<Chat[]> {
