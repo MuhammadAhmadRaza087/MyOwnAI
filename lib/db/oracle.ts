@@ -70,6 +70,15 @@ const COLUMNS: [string, string, string][] = [
   ["MOL_MESSAGES", "EXTRA", "CLOB"],
 ];
 
+/**
+ * An Autonomous Database may choose to run a query in parallel. Those wait in a queue for free workers,
+ * and on a small database that wait may never end. Chats are small, so nothing here needs it.
+ */
+async function noParallel(db: Connection): Promise<void> {
+  await db.execute("ALTER SESSION DISABLE PARALLEL QUERY");
+  await db.execute("ALTER SESSION DISABLE PARALLEL DML");
+}
+
 /** Chat storage on Oracle, such as the free Autonomous Database. Oracle's SQL differs enough to need its own queries. */
 export class OracleStore implements ChatStore {
   readonly kind = "oracle" as const;
@@ -103,6 +112,8 @@ export class OracleStore implements ChatStore {
         poolMin: 0,
         poolMax: 4,
         queueTimeout: 30_000,
+        // Runs once for every new connection, before its first query.
+        sessionCallback: (db: Connection, _tag: string, done: (e?: Error) => void) => void noParallel(db).then(() => done(), done),
       });
     const store = new OracleStore(await newPool(), newPool);
     try {

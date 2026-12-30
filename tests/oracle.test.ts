@@ -35,6 +35,19 @@ test("a stuck Oracle pool is replaced once, and waiting requests go through", as
   expect(second.close).toHaveBeenCalledWith(0);
 });
 
+test("every new Oracle connection turns parallel queries off before it is used", async () => {
+  const pool = fakePool();
+  const create = usePools(pool);
+  const store = await OracleStore.open(config);
+  const { sessionCallback } = create.mock.calls[0][0] as { sessionCallback: (db: unknown, tag: string, done: (e?: Error) => void) => void };
+  const execute = vi.fn(async (_sql: string) => ({}));
+  expect(await new Promise((done) => sessionCallback({ execute }, "", done))).toBeUndefined();
+  expect(execute.mock.calls.map(([sql]) => sql)).toEqual(["ALTER SESSION DISABLE PARALLEL QUERY", "ALTER SESSION DISABLE PARALLEL DML"]);
+  const refused = new Error("ORA-01031");
+  expect(await new Promise((done) => sessionCallback({ execute: () => Promise.reject(refused) }, "", done))).toBe(refused);
+  await store.close();
+});
+
 test("other Oracle errors do not replace the pool", async () => {
   const pool = fakePool();
   const create = usePools(pool);
