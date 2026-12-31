@@ -285,7 +285,7 @@ Steps 8 to 10 take the longest, because the model runs on the CPU. The answer be
   docker compose up -d
   ```
 - Backups in the data volume are plain, unencrypted JSON. A deleted chat stays in the daily ones for up to 7 days, and in those you made yourself until you delete them.
-- The app contacts Hugging Face for models. It also asks GitHub twice a day for the newest version number. You can switch that off in **Settings > About**.
+- The app contacts Hugging Face for models. It also asks GitHub twice a day for the newest version number. You can switch that off in **Settings > About**, where a button also asks right away.
 - Images linked in answers are not loaded, so a model cannot leak your chat through one.
 
 ## Development
