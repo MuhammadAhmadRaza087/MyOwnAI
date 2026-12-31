@@ -68,42 +68,65 @@ export async function restoreBackup(input: unknown): Promise<{ added: number }> 
 }
 
 export const KEEP_BACKUPS = 7;
-const NAME = /^auto-\d{4}-\d{2}-\d{2}\.json$/;
+/** Backups made by hand stay until the owner deletes them, so a limit keeps them from filling the disk. */
+export const MAX_MANUAL = 20;
+const NAME = /^(?:auto-\d{4}-\d{2}-\d{2}|manual-\d{4}-\d{2}-\d{2}-\d{6})\.json$/;
+const isManual = (name: string) => name.startsWith("manual-");
+/** Only the date part, so both kinds sort together. */
+const stamp = (name: string) => name.replace(/^[a-z]+-|\.json$/g, "");
 const dir = () => path.join(/*turbopackIgnore: true*/ DATA_DIR, "backups");
 
-export function listBackups(): { name: string; size: number; at: number }[] {
+/** Newest first. */
+export function listBackups(): { name: string; size: number; at: number; manual: boolean }[] {
   if (!fs.existsSync(dir())) return [];
   return fs
     .readdirSync(dir())
     .filter((n) => NAME.test(n))
-    .sort()
-    .reverse()
+    .sort((a, b) => (stamp(a) < stamp(b) ? 1 : -1))
     .map((name) => {
       const s = fs.statSync(path.join(/*turbopackIgnore: true*/ dir(), name));
-      return { name, size: s.size, at: s.mtimeMs };
+      return { name, size: s.size, at: s.mtimeMs, manual: isManual(name) };
     });
 }
 
 /** The strict name check is what keeps a request inside the backup folder. */
-export function readBackup(name: string): string {
+function backupFile(name: string): string {
   const file = path.join(/*turbopackIgnore: true*/ dir(), name);
   if (!NAME.test(name) || !fs.existsSync(file)) throw new ApiError(404, "This backup does not exist any more.");
-  return fs.readFileSync(file, "utf8");
+  return file;
 }
 
-/** One file per day, the newest seven stay. Returns the new file's name, or null if there was nothing to do. */
-export async function autoBackup(now = new Date()): Promise<string | null> {
-  if (!getConfig().settings.autoBackup) return null;
-  const name = `auto-${now.toISOString().slice(0, 10)}.json`;
+export const readBackup = (name: string): string => fs.readFileSync(backupFile(name), "utf8");
+export const deleteBackup = (name: string): void => fs.rmSync(backupFile(name));
+
+/** Written next to its place and then moved, so a crash cannot leave half a backup. */
+function saveBackup(name: string, text: string): void {
   const file = path.join(/*turbopackIgnore: true*/ dir(), name);
-  if (fs.existsSync(file)) return null;
-  const text = await makeBackup();
-  // An empty database must not push out the copies of a full one.
-  if (!JSON.parse(text).chats.length) return null;
   fs.mkdirSync(dir(), { recursive: true });
   fs.writeFileSync(`${file}.tmp`, text, { mode: 0o600 });
   fs.renameSync(`${file}.tmp`, file);
-  for (const old of listBackups().slice(KEEP_BACKUPS)) fs.rmSync(path.join(/*turbopackIgnore: true*/ dir(), old.name), { force: true });
+}
+
+/** Made when the owner asks for it. Works with daily backups switched off too. */
+export async function manualBackup(now = new Date()): Promise<string> {
+  if (listBackups().filter((b) => b.manual).length >= MAX_MANUAL) throw new ApiError(409, `You already have ${MAX_MANUAL} backups of your own. Delete one first.`);
+  const text = await makeBackup();
+  if (!JSON.parse(text).chats.length) throw new ApiError(400, "There are no chats to back up yet.");
+  const name = `manual-${now.toISOString().slice(0, 19).replace("T", "-").replaceAll(":", "")}.json`;
+  saveBackup(name, text);
+  return name;
+}
+
+/** One file per day, the newest seven stay. Those made by hand are not counted. Returns the new file's name, or null if there was nothing to do. */
+export async function autoBackup(now = new Date()): Promise<string | null> {
+  if (!getConfig().settings.autoBackup) return null;
+  const name = `auto-${now.toISOString().slice(0, 10)}.json`;
+  if (fs.existsSync(path.join(/*turbopackIgnore: true*/ dir(), name))) return null;
+  const text = await makeBackup();
+  // An empty database must not push out the copies of a full one.
+  if (!JSON.parse(text).chats.length) return null;
+  saveBackup(name, text);
+  for (const old of listBackups().filter((b) => !b.manual).slice(KEEP_BACKUPS)) fs.rmSync(path.join(/*turbopackIgnore: true*/ dir(), old.name), { force: true });
   return name;
 }
 

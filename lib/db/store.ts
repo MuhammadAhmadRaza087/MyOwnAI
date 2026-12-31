@@ -3,7 +3,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { Kysely, PostgresDialect, SqliteDialect, sql } from "kysely";
 import pg from "pg";
-import type { Chat, ChatChange, Message, UsageRow } from "../types";
+import type { Chat, ChatChange, Message, Offline, UsageRow } from "../types";
 import { reachableHost, type PgConfig } from "./postgres";
 
 type ChatRow = { id: string; title: string; model: string | null; pinned: number; folder: string | null; persona: string | null; created_at: number; updated_at: number };
@@ -27,6 +27,10 @@ export type Backup = { chats: Chat[]; messages: Message[] };
 /** What the app needs from a database. */
 export interface ChatStore {
   readonly kind: "sqlite" | "postgres" | "oracle";
+  /** Set while the owner's database is away. See failover.ts. */
+  readonly offline?: Offline | null;
+  /** Only where chats can wait on this machine: hands them to another database. */
+  moveTo?(to: ChatStore, commit: () => void): Promise<void>;
   close(): Promise<void>;
   listChats(search?: string): Promise<Chat[]>;
   getChat(id: string): Promise<Chat | null>;
