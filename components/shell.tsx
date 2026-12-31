@@ -17,6 +17,8 @@ type ShellState = {
   refreshModels: () => Promise<void>;
   refreshChats: () => Promise<void>;
   pickModel: (id: string) => Promise<void>;
+  /** Shows a new version in the sidebar, or takes the note away. */
+  setUpdate: (version: string | null) => void;
 };
 
 const Ctx = createContext<ShellState | null>(null);
@@ -179,7 +181,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [router]);
   const folders = [...new Set((chats ?? []).map((c) => c.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
-  const value = useMemo(() => ({ models, system, active, chats, refreshModels, refreshChats, pickModel }), [models, system, active, chats, refreshModels, refreshChats, pickModel]);
+  const value = useMemo(() => ({ models, system, active, chats, refreshModels, refreshChats, pickModel, setUpdate }), [models, system, active, chats, refreshModels, refreshChats, pickModel]);
   const nav = "flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-muted hover:bg-soft hover:text-ink aria-[current=page]:text-ink sm:min-h-8 aria-[current=page]:bg-soft aria-[current=page]:font-medium";
 
   return (

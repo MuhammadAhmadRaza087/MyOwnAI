@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Download, Monitor, Plus, Smartphone, Trash2, Upload } from "lucide-react";
+import { Archive, Download, Monitor, Plus, RefreshCw, Smartphone, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
 import { call, gb } from "@/lib/client";
@@ -746,8 +746,24 @@ function Devices() {
 
 function About() {
   const { s, change, error } = useSettings();
+  const shell = useShell();
   const [update, setUpdate] = useState<{ available: boolean; latest: string | null } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<Result>(null);
   useEffect(() => void call<{ available: boolean; latest: string | null }>("/api/update").then(setUpdate, () => {}), []);
+  async function checkNow() {
+    setChecking(true);
+    setResult(null);
+    try {
+      const r = await call<{ available: boolean; latest: string | null }>("/api/update", { method: "POST" });
+      setUpdate(r);
+      shell.setUpdate(r.latest);
+      if (!r.latest) setResult({ tone: "good", text: `You have the latest version, ${pkg.version}.` });
+    } catch (e) {
+      setResult({ tone: "bad", text: (e as Error).message });
+    }
+    setChecking(false);
+  }
   const rows = [{ name: "Version", label: pkg.version, href: null }, { name: "License", label: "MIT, open source", href: null }, ...BRAND.links];
   return (
     <Section title="About MyOwnAI" intro={`${BRAND.tagline} Free and self-hosted, by Ghost Dev Explains.`}>
@@ -775,6 +791,12 @@ function About() {
           <p className="text-sm text-muted">On Windows, use install.ps1 instead of install.sh.</p>
         </div>
       )}
+      {update?.available && (
+        <Button disabled={checking} onClick={() => void checkNow()}>
+          <RefreshCw size={16} /> {checking ? "Checking..." : "Check for updates now"}
+        </Button>
+      )}
+      {result && <Notice tone={result.tone}>{result.text}</Notice>}
       {s && update?.available && <Toggle label="Look for updates" hint="Asks GitHub for the newest version number twice a day. Nothing about you or your chats is sent. Updates are never installed by themselves." checked={s.updateCheck} onChange={(updateCheck) => change({ updateCheck })} />}
       {error && <Notice tone="bad">{error}</Notice>}
     </Section>

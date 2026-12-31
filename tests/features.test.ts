@@ -10,7 +10,7 @@ import { Store } from "@/lib/db/store";
 import { readFile } from "@/lib/files";
 import { promptText } from "@/lib/generation";
 import type { Chat, Message } from "@/lib/types";
-import { checkUpdate, isNewer } from "@/lib/update";
+import { checkUpdate, checkUpdateNow, isNewer } from "@/lib/update";
 import { summarize } from "@/lib/usage";
 
 const dir = process.env.DATA_DIR!;
@@ -149,6 +149,17 @@ test("an update is announced only when it is newer, and never when switched off"
   updateConfig((c) => void (c.settings.updateCheck = false));
   expect((await checkUpdate(1e13)).latest).toBeNull();
   expect(hits).toBe(1);
+  // The button asks every time, also when the daily look is off, and the daily look then waits its usual time.
+  expect((await checkUpdateNow(5000)).latest).toBe("99.0.0");
+  expect((await checkUpdateNow(6000)).latest).toBe("99.0.0");
+  expect(hits).toBe(3);
+  updateConfig((c) => void (c.settings.updateCheck = true));
+  await checkUpdate(7000);
+  expect(hits).toBe(3);
+  const url = process.env.UPDATE_URL;
+  process.env.UPDATE_URL = "http://127.0.0.1:9/";
+  await expect(checkUpdateNow()).rejects.toThrow(/did not answer/);
+  process.env.UPDATE_URL = url;
   server.close();
   expect(fs.existsSync(path.join(dir, "config.json"))).toBe(true);
 });
