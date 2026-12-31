@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Monitor, Plus, Smartphone, Trash2, Upload } from "lucide-react";
+import { Archive, Download, Monitor, Plus, Smartphone, Trash2, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { BRAND } from "@/lib/brand";
 import { call, gb } from "@/lib/client";
@@ -9,7 +9,7 @@ import type { Device, Persona, Settings, SslMode } from "@/lib/types";
 import { canListen } from "@/lib/speech";
 import { Select } from "./select";
 import { useShell } from "./shell";
-import { Button, Field, IconButton, inputClass, Loader, Notice, PageHeader } from "./ui";
+import { Button, Dialog, Field, IconButton, inputClass, Loader, Notice, PageHeader } from "./ui";
 
 type Result = { tone: "good" | "bad"; text: string } | null;
 
@@ -519,15 +519,33 @@ function DatabaseSection() {
   );
 }
 
+type SavedBackup = { name: string; size: number; at: number; manual: boolean };
+
 function Backup() {
   const { refreshChats } = useShell();
   const file = useRef<HTMLInputElement>(null);
   const [result, setResult] = useState<Result>(null);
   const { s, change, error } = useSettings();
-  const [saved, setSaved] = useState<{ name: string; size: number; at: number }[]>([]);
-  useEffect(() => void call<{ backups: typeof saved }>("/api/backup/auto").then((r) => setSaved(r.backups), () => {}), []);
+  const [saved, setSaved] = useState<SavedBackup[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [remove, setRemove] = useState<SavedBackup | null>(null);
+  useEffect(() => void call<{ backups: SavedBackup[] }>("/api/backup/auto").then((r) => setSaved(r.backups), () => {}), []);
+  const when = (b: SavedBackup) => new Date(b.at).toLocaleString("en", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const size = (n: number) => (n > 1e8 ? `${gb(n)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
   const restored = (n: number) => setResult({ tone: "good", text: n ? `${n} ${n === 1 ? "chat" : "chats"} restored.` : "Every chat in that backup is already here." });
+
+  /** Both answer with the new list. */
+  async function update(path: string, method: "POST" | "DELETE", done: string) {
+    setResult(null);
+    setBusy(true);
+    try {
+      setSaved((await call<{ backups: SavedBackup[] }>(path, { method })).backups);
+      setResult({ tone: "good", text: done });
+    } catch (e) {
+      setResult({ tone: "bad", text: (e as Error).message });
+    }
+    setBusy(false);
+  }
 
   async function restoreSaved(name: string) {
     setResult(null);
@@ -555,6 +573,9 @@ function Backup() {
   return (
     <Section title="Backup" intro="Free cloud machines can be taken back without warning. Save a copy of your chats now and then.">
       <div className="flex flex-wrap gap-2">
+        <Button look="primary" disabled={busy} onClick={() => void update("/api/backup/auto", "POST", "Backup saved on this machine.")}>
+          <Archive size={16} /> Back up now
+        </Button>
         <a href="/api/backup" download className="inline-flex min-h-10 items-center gap-1.5 rounded-md sm:min-h-8 border border-line bg-panel px-3 text-sm font-medium hover:bg-soft dark:border-transparent dark:bg-soft dark:hover:brightness-115">
           <Download size={16} /> Download backup
         </a>
@@ -567,7 +588,7 @@ function Backup() {
         <div className="space-y-3 border-t border-line pt-4">
           <Toggle
             label="Back up every day"
-            hint="Keeps the last 7 days on this machine. It helps after a mistake, such as a deleted chat. It does not help if the machine itself is lost, so download a copy too."
+            hint="Keeps the last 7 days on this machine. Backups you make yourself stay until you delete them. It helps after a mistake, such as a deleted chat. It does not help if the machine itself is lost, so download a copy too."
             checked={s.autoBackup}
             onChange={(autoBackup) => change({ autoBackup })}
           />
@@ -576,7 +597,10 @@ function Backup() {
               {saved.map((b) => (
                 <li key={b.name} className="flex flex-wrap items-center gap-2 py-1.5 pr-2 pl-4">
                   <span className="mr-auto">
-                    {new Date(b.at).toLocaleDateString("en", { weekday: "short", day: "numeric", month: "short" })} <span className="text-xs text-muted">{size(b.size)}</span>
+                    {when(b)}{" "}
+                    <span className="text-xs text-muted">
+                      {size(b.size)}, {b.manual ? "made by you" : "automatic"}
+                    </span>
                   </span>
                   <a href={`/api/backup/auto/${b.name}`} download className="inline-flex min-h-10 items-center rounded-md px-3 text-sm font-medium text-muted hover:bg-soft hover:text-ink sm:min-h-8">
                     Download
@@ -584,6 +608,9 @@ function Backup() {
                   <Button look="quiet" onClick={() => void restoreSaved(b.name)}>
                     Restore
                   </Button>
+                  <IconButton label={`Delete the backup from ${when(b)}`} disabled={busy} onClick={() => setRemove(b)}>
+                    <Trash2 size={15} />
+                  </IconButton>
                 </li>
               ))}
             </ul>
@@ -592,6 +619,21 @@ function Backup() {
         </div>
       )}
       {(result || error) && <Notice tone={result?.tone ?? "bad"}>{result?.text ?? error}</Notice>}
+      <Dialog title="Delete this backup?" open={remove !== null} onClose={() => setRemove(null)}>
+        <p className="mb-4 text-muted">The backup from {remove && when(remove)} is removed from this machine for good. Your chats stay as they are.</p>
+        <div className="flex justify-end gap-2">
+          <Button onClick={() => setRemove(null)}>Cancel</Button>
+          <Button
+            look="danger"
+            onClick={() => {
+              if (remove) void update(`/api/backup/auto/${remove.name}`, "DELETE", "Backup deleted.");
+              setRemove(null);
+            }}
+          >
+            Delete
+          </Button>
+        </div>
+      </Dialog>
     </Section>
   );
 }

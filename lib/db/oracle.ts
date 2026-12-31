@@ -17,6 +17,12 @@ export type OracleConfig = z.infer<typeof oracleConfigSchema>;
 /** Oracle's own strings retry 20 times, which would leave the Test button hanging for minutes. */
 export const quickRetry = (s: string) => s.replace(/\(\s*retry_count\s*=\s*\d+\s*\)/gi, "(retry_count=1)");
 
+/**
+ * An Autonomous Database has several services. "high" and "medium" run queries in parallel, and those wait in a queue
+ * for free workers, on a small database without end. Every one also has "low", which does not queue.
+ */
+export const lowService = (s: string) => s.replace(/_(?:high|medium)(?=\.adb\.[\w.-]*oraclecloud\.com)/gi, "_low");
+
 export function explainOracleError(e: unknown): string {
   const text = e instanceof Error ? e.message : String(e);
   if (/ORA-01017|ORA-01005/.test(text)) return "The user or password was refused. For an Autonomous Database the user is usually ADMIN.";
@@ -70,15 +76,6 @@ const COLUMNS: [string, string, string][] = [
   ["MOL_MESSAGES", "EXTRA", "CLOB"],
 ];
 
-/**
- * An Autonomous Database may choose to run a query in parallel. Those wait in a queue for free workers,
- * and on a small database that wait may never end. Chats are small, so nothing here needs it.
- */
-async function noParallel(db: Connection): Promise<void> {
-  await db.execute("ALTER SESSION DISABLE PARALLEL QUERY");
-  await db.execute("ALTER SESSION DISABLE PARALLEL DML");
-}
-
 /** Chat storage on Oracle, such as the free Autonomous Database. Oracle's SQL differs enough to need its own queries. */
 export class OracleStore implements ChatStore {
   readonly kind = "oracle" as const;
@@ -102,7 +99,7 @@ export class OracleStore implements ChatStore {
     oracledb.outFormat = oracledb.OUT_FORMAT_OBJECT;
     const newPool = () =>
       oracledb.createPool({
-        connectString: quickRetry(c.connectString),
+        connectString: lowService(quickRetry(c.connectString)),
         user: c.user,
         password: c.password,
         ...(c.wallet ? { walletContent: c.wallet, walletPassword: c.walletPassword } : {}),
@@ -112,8 +109,6 @@ export class OracleStore implements ChatStore {
         poolMin: 0,
         poolMax: 4,
         queueTimeout: 30_000,
-        // Runs once for every new connection, before its first query.
-        sessionCallback: (db: Connection, _tag: string, done: (e?: Error) => void) => void noParallel(db).then(() => done(), done),
       });
     const store = new OracleStore(await newPool(), newPool);
     try {

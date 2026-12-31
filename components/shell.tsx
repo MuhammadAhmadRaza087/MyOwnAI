@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { call, downloadChat, gb } from "@/lib/client";
-import type { Chat, ModelView, SystemView } from "@/lib/types";
+import type { Chat, ModelView, Offline, SystemView } from "@/lib/types";
 import { ShareDialog } from "./share-dialog";
 import { Bar, Button, Credit, Dialog, IconButton, inputClass, Loader, Logo, Notice } from "./ui";
 
@@ -56,6 +56,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [liveChat, setLiveChat] = useState<string | null>(null);
   const [shared, setShared] = useState<string[]>([]);
   const [chatError, setChatError] = useState("");
+  const [offline, setOffline] = useState<Offline | null>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [closed, setClosed] = useState<string[]>([]);
@@ -76,11 +77,12 @@ export function Shell({ children }: { children: ReactNode }) {
   const refreshChats = useCallback(async () => {
     const q = queryRef.current;
     try {
-      const r = await call<{ chats: Chat[]; live: string | null; shared: string[] }>(`/api/chats?q=${encodeURIComponent(q)}`);
+      const r = await call<{ chats: Chat[]; live: string | null; shared: string[]; offline: Offline | null }>(`/api/chats?q=${encodeURIComponent(q)}`);
       if (q !== queryRef.current) return;
       setChats(r.chats);
       setLiveChat(r.live);
       setShared(r.shared);
+      setOffline(r.offline);
       setChatError("");
     } catch (e) {
       setChatError((e as Error).message);
@@ -100,6 +102,14 @@ export function Shell({ children }: { children: ReactNode }) {
     const t = setTimeout(refreshChats, query ? 250 : 0);
     return () => clearTimeout(t);
   }, [query, refreshChats]);
+
+  // The other chats come back by themselves once the database does.
+  const away = !!offline;
+  useEffect(() => {
+    if (!away) return;
+    const t = setInterval(() => void (document.hidden || refreshChats()), 15_000);
+    return () => clearInterval(t);
+  }, [away, refreshChats]);
 
   // Quick while something is downloading or loading, slow otherwise.
   const downloading = models?.some((m) => m.download && ["queued", "downloading", "verifying"].includes(m.download.status));
@@ -265,6 +275,14 @@ export function Shell({ children }: { children: ReactNode }) {
             </IconButton>
             <Logo />
           </header>
+          {offline && (
+            <p role="status" className="border-b border-line bg-side px-4 py-2 text-sm text-warn sm:px-6">
+              Your {offline.kind === "oracle" ? "Oracle" : "PostgreSQL"} database is not answering. New chats are kept on this machine and move over when it is back.{" "}
+              <a href="/settings#database" className="font-medium underline">
+                Details
+              </a>
+            </p>
+          )}
           <main className="min-h-0 min-w-0 flex-1">{children}</main>
         </div>
         <Shortcuts open={help} onClose={() => setHelp(false)} />

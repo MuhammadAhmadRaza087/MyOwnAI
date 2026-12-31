@@ -8,7 +8,9 @@ export const GET = api(async () => {
   const t = currentTarget();
   let error: string | null = null;
   try {
-    await (await getStore()).listChats();
+    const store = await getStore();
+    await store.listChats();
+    error = store.offline?.reason ?? null;
   } catch (e) {
     error = messageOf(e);
   }

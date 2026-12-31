@@ -1,7 +1,7 @@
 import net from "node:net";
 import oracledb, { type Pool } from "oracledb";
 import { afterEach, expect, test, vi } from "vitest";
-import { OracleStore } from "@/lib/db/oracle";
+import { lowService, OracleStore } from "@/lib/db/oracle";
 
 const config = { connectString: "db.example.com/svc", user: "ADMIN", password: "x", wallet: "", walletPassword: "" };
 const stuck = () => Promise.reject(Object.assign(new Error("NJS-040: connection request timeout"), { code: "NJS-040" }));
@@ -35,17 +35,15 @@ test("a stuck Oracle pool is replaced once, and waiting requests go through", as
   expect(second.close).toHaveBeenCalledWith(0);
 });
 
-test("every new Oracle connection turns parallel queries off before it is used", async () => {
+test("an Autonomous Database is always used through its low service", async () => {
+  const string = (name: string) => `(description=(address=(protocol=tcps)(port=1521)(host=adb.eu-1.oraclecloud.com))(connect_data=(service_name=${name}.adb.oraclecloud.com)))`;
+  expect(lowService(string("abc_my_high_db_high"))).toBe(string("abc_my_high_db_low"));
+  expect(lowService(string("abc_db_medium"))).toBe(string("abc_db_low"));
+  for (const same of [string("abc_db_low"), string("abc_db_tp"), "db.example.com/sales_high"]) expect(lowService(same)).toBe(same);
   const pool = fakePool();
   const create = usePools(pool);
-  const store = await OracleStore.open(config);
-  const { sessionCallback } = create.mock.calls[0][0] as { sessionCallback: (db: unknown, tag: string, done: (e?: Error) => void) => void };
-  const execute = vi.fn(async (_sql: string) => ({}));
-  expect(await new Promise((done) => sessionCallback({ execute }, "", done))).toBeUndefined();
-  expect(execute.mock.calls.map(([sql]) => sql)).toEqual(["ALTER SESSION DISABLE PARALLEL QUERY", "ALTER SESSION DISABLE PARALLEL DML"]);
-  const refused = new Error("ORA-01031");
-  expect(await new Promise((done) => sessionCallback({ execute: () => Promise.reject(refused) }, "", done))).toBe(refused);
-  await store.close();
+  await (await OracleStore.open({ ...config, connectString: string("abc_db_high") })).close();
+  expect(create.mock.calls[0][0]).toMatchObject({ connectString: string("abc_db_low") });
 });
 
 test("other Oracle errors do not replace the pool", async () => {

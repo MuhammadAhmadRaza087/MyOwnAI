@@ -134,3 +134,6 @@ export type ShareView = { id: string; createdAt: number; waiting: number };
 
 /** One signed-in device, as Settings shows it. */
 export type Device = { id: string; name: string; ip: string; createdAt: number; idleSeconds: number; current: boolean };
+
+/** The owner's database does not answer, so new chats are kept on this machine for now. */
+export type Offline = { kind: "sqlite" | "postgres" | "oracle"; since: number; reason: string };

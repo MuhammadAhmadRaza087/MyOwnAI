@@ -29,7 +29,7 @@ A free, self-hosted AI chat that runs on your own computer or server. By [Ghost 
 - Edit a message and ask again, or download a chat as Markdown
 - Share one chat with a read-only link, and switch the link off whenever you want
 - A usage page with tokens, speed and what a cloud API would have charged
-- Automatic daily backups
+- Automatic daily backups, and one whenever you press a button
 - Installs as an app on phones and desktops
 - Nine ready-to-use models, plus single-file GGUF chat models from Hugging Face, checked before the download
 - Every model shows the RAM it needs and whether it fits your machine
@@ -122,7 +122,8 @@ This needs the `https://` address, or `localhost` on the same computer. The mach
 - **Listen:** uses only voices installed on your device. If there is none for a language, such as Urdu, add one in the device's settings.
 - **Shared links:** open a chat's options and choose **Share**. Anyone with the link can read that chat without a password, so check it for private things first. Thinking, attached files and passages from your documents are left out, but an answer can repeat what was in them. Messages written later are not added until you choose that. A link icon in the sidebar marks shared chats. **Stop sharing** and deleting the chat both end the link. The link only works for others if they can reach your app, so it needs an install on a server.
 - **Usage page:** the cloud price is yours to set. It starts with the list price of GPT-5.4 mini from December 2026, so check the [current prices](https://developers.openai.com/api/docs/pricing). Deleted chats are not counted.
-- **Automatic backups:** the last 7 days, kept in the app's data volume. They undo a mistake, but they are lost together with the machine. Download a copy now and then.
+- **If your own database stops answering:** with PostgreSQL or Oracle, the app goes on without it. A bar at the top says so, new chats are kept in `waiting.db` in the app's data volume, and everything else keeps working. The app tries the database again every minute and moves those chats over when it is back. Your older chats are only in that database, so until then they cannot be opened, changed or backed up.
+- **Backups:** the app makes one a day and keeps the last 7 days. **Settings > Backup > Back up now** makes one at any time. Those stay until you delete them, up to 20. All of them are in the app's data volume. They undo a mistake, but they are lost together with the machine. Download a copy now and then.
 - **RAM:** after 15 minutes without a question the model leaves the RAM. It starts loading again as soon as you type your password or a message, or choose another model, so there is less to wait for. Change the time, or switch it off, in **Settings > Answers**.
 - **Keyboard shortcuts:** press `Ctrl` + `/` (or `⌘` + `/`) for the list.
 
@@ -283,7 +284,7 @@ Steps 8 to 10 take the longest, because the model runs on the CPU. The answer be
   docker compose run --rm --no-deps --entrypoint sh engine -c 'rm -f /cache/*.cache'
   docker compose up -d
   ```
-- Daily backups in the data volume are plain, unencrypted JSON. A deleted chat stays in them for up to 7 days.
+- Backups in the data volume are plain, unencrypted JSON. A deleted chat stays in the daily ones for up to 7 days, and in those you made yourself until you delete them.
 - The app contacts Hugging Face for models. It also asks GitHub twice a day for the newest version number. You can switch that off in **Settings > About**.
 - Images linked in answers are not loaded, so a model cannot leak your chat through one.
 

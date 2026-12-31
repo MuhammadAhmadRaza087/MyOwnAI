@@ -3,7 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { afterAll, expect, test } from "vitest";
-import { autoBackup, KEEP_BACKUPS, listBackups, makeBackup, readBackup, restoreBackup } from "@/lib/backup";
+import { autoBackup, deleteBackup, KEEP_BACKUPS, listBackups, makeBackup, manualBackup, MAX_MANUAL, readBackup, restoreBackup } from "@/lib/backup";
 import { getConfig, updateConfig } from "@/lib/config";
 import { getStore } from "@/lib/db";
 import { Store } from "@/lib/db/store";
@@ -100,6 +100,30 @@ test("automatic backups run once a day, keep seven and restore what is missing",
   expect(() => readBackup("../config.json")).toThrow(/does not exist/);
   updateConfig((c) => void (c.settings.autoBackup = false));
   expect(await autoBackup(day(20))).toBeNull();
+});
+
+test("backups made by hand stay out of the seven, and any backup can be deleted", async () => {
+  const at = (day: number, second = 0) => new Date(Date.UTC(2026, 10, day, 9, 30, second));
+  const autos = () => listBackups().filter((b) => !b.manual).map((b) => b.name);
+  const before = autos();
+  // Automatic backups are still switched off here, and one made by hand works anyway.
+  const mine = await manualBackup(at(1));
+  expect(mine).toBe("manual-2026-11-01-093000.json");
+  expect(JSON.parse(readBackup(mine)).chats).toHaveLength(1);
+  updateConfig((c) => void (c.settings.autoBackup = true));
+  await autoBackup(new Date(Date.UTC(2026, 11, 25)));
+  updateConfig((c) => void (c.settings.autoBackup = false));
+  expect(autos()).toEqual(["auto-2026-12-25.json", ...before.slice(0, KEEP_BACKUPS - 1)]);
+  expect(listBackups().at(-1)).toMatchObject({ name: mine, manual: true });
+  for (let n = 1; n < MAX_MANUAL; n++) await manualBackup(at(2, n));
+  await expect(manualBackup(at(3))).rejects.toThrow(/Delete one first/);
+  deleteBackup(mine);
+  deleteBackup("auto-2026-12-25.json");
+  expect(listBackups().map((b) => b.name)).not.toContain(mine);
+  expect(autos()).toEqual(before.slice(0, KEEP_BACKUPS - 1));
+  expect(() => deleteBackup(mine)).toThrow(/does not exist/);
+  for (const bad of ["../config.json", "..\\config.json", "manual-2026-11-01-093000.json/../../config.json"]) expect(() => deleteBackup(bad)).toThrow(/does not exist/);
+  expect(fs.existsSync(path.join(dir, "config.json"))).toBe(true);
 });
 
 test("a backup from the first version still restores", async () => {
